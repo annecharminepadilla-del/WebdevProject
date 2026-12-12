@@ -1,3 +1,5 @@
+import { resolveAssetUrl } from "../../utils/utils.js";
+
 export default function InventoryTable(rows) {
   if (!rows.length) {
     return `<p class="muted">No inventory items match your filters.</p>`;
@@ -22,7 +24,7 @@ export default function InventoryTable(rows) {
             <tr data-inv-product="${r.productId}" data-inv-variant="${r.variantId || ""}">
               <td>
                 <div class="admin-product-cell">
-                  <img src="${r.image}" alt="${r.name}" class="admin-thumb" width="44" height="44">
+                  <img src="${resolveAssetUrl(r.image)}" alt="${r.name}" class="admin-thumb" width="44" height="44">
                   <div>
                     <strong>${r.name}</strong>
                     ${r.variantLabel ? `<div class="muted small">${r.variantLabel}</div>` : ""}

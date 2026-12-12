@@ -1,9 +1,13 @@
 import { formatPrice } from "../../utils/utils.js";
-import { mockVouchers } from "../../mocks/vouchers.js";
 
-export default function VoucherInput({ appliedCode = "", discount = 0, error = "" } = {}) {
-  const hints = mockVouchers
-    .filter((v) => v.code !== "EXPIRED50")
+export default function VoucherInput({
+  appliedCode = "",
+  discount = 0,
+  error = "",
+  vouchers = [],
+} = {}) {
+  const hints = vouchers
+    .filter((v) => v.code !== "EXPIRED50" && v.isActive !== false)
     .map((v) => `<span class="voucher-hint-chip" data-voucher-pick="${v.code}">${v.code}</span>`)
     .join("");
 

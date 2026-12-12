@@ -1,4 +1,4 @@
-import { formatPrice } from "../../utils/utils.js";
+import { formatPrice, resolveAssetUrl } from "../../utils/utils.js";
 
 export default function CheckoutItem(item) {
   const attrs = Object.entries(item.attributes || {})
@@ -7,7 +7,7 @@ export default function CheckoutItem(item) {
 
   return `
     <div class="checkout-item">
-      <img src="${item.image}" alt="${item.name}" width="64" height="64" loading="lazy">
+      <img src="${resolveAssetUrl(item.image)}" alt="${item.name}" width="64" height="64" loading="lazy">
       <div class="checkout-item-info">
         <strong>${item.name}</strong>
         ${attrs ? `<span class="small muted">${attrs}</span>` : ""}

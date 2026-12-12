@@ -1,6 +1,18 @@
 // USEHOOKS
 export const formatPrice = (n) =>
-  "₱" + n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Resolves project-relative asset paths (e.g. "src/assets/images/..." or "uploads/...")
+ * into valid URLs from any page depth. Leaves http(s), data:, and file: URLs untouched.
+ */
+export const resolveAssetUrl = (path) => {
+  if (!path) return "";
+  const s = String(path).trim();
+  if (/^(https?:|data:|blob:|file:)/i.test(s)) return s;
+  const clean = s.replace(/^\.?\//, "");
+  return new URL(`../../../${clean}`, import.meta.url).href;
+};
 
 export const getDiscountPercent = (product) =>
   product?.originalPrice && product.originalPrice > product.price

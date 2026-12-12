@@ -1,31 +1,46 @@
 import { getProductPricing } from "../../utils/promotions.js";
+import { resolveAssetUrl } from "../../utils/utils.js";
 
 const ASSET_OPTIONS = [
-  { label: "Headphones", file: "headphones.png" },
-  { label: "Polo Shirt", file: "Polo.png" },
-  { label: "Running Shoes", file: "Shoe.png" },
-  { label: "Backpack", file: "Bagpack.png" },
-  { label: "Wrist Watch", file: "Watch.png" },
-  { label: "Wallet", file: "Wallet.png" },
-  { label: "Jeans", file: "jeans.png" },
-  { label: "Jacket", file: "jacket.png" },
+  { label: "Headphones", file: "src/assets/images/headphones.png" },
+  { label: "Polo Shirt", file: "src/assets/images/Polo.png" },
+  { label: "Running Shoes", file: "src/assets/images/Shoe.png" },
+  { label: "Backpack", file: "src/assets/images/Bagpack.png" },
+  { label: "Wrist Watch", file: "src/assets/images/Watch.png" },
+  { label: "Wallet", file: "src/assets/images/Wallet.png" },
+  { label: "Jeans", file: "src/assets/images/jeans.png" },
+  { label: "Jacket", file: "src/assets/images/jacket.png" },
 ];
 
-const assetUrl = (file) => new URL(`../../../assets/images/${file}`, import.meta.url).href;
+function escapeHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const DEFAULT_CATEGORIES = ["Gadgets", "Clothing", "Footwear", "Bags", "Accessories", "Gaming"];
 
 export default function AdminProductForm(product = null, categories = []) {
+  const categoryList =
+    Array.isArray(categories) && categories.length
+      ? categories.map((c) => c.name || c).filter(Boolean)
+      : DEFAULT_CATEGORIES;
+
   const p = product || {
     id: "",
     sku: "",
     name: "",
     brand: "",
-    category: categories[0]?.name || "",
+    category: categoryList[0] || "Gadgets",
     description: "",
     price: "",
     originalPrice: "",
     stock: 10,
     status: "active",
-    image: assetUrl("headphones.png"),
+    image: "src/assets/images/headphones.png",
   };
 
   const pricing = p.id ? getProductPricing(p) : null;
@@ -34,29 +49,29 @@ export default function AdminProductForm(product = null, categories = []) {
   const hasVariants = Array.isArray(p.variants) && p.variants.length > 0;
 
   return `
-    <form id="admin-product-form" class="admin-panel" novalidate>
+    <form id="admin-product-form" class="admin-panel" method="post" action="javascript:void(0)" novalidate>
       <div class="admin-panel-head">
         <h2>${p.id ? "Edit Product" : "Add New Product"}</h2>
         <button type="button" class="btn btn-soft btn-sm" id="cancel-product-form">Cancel</button>
       </div>
-      <input type="hidden" name="id" value="${p.id}">
+      <input type="hidden" name="id" value="${escapeHtml(p.id)}">
 
       <div class="admin-form-grid">
         <label class="admin-field">
           <span>Product name *</span>
-          <input type="text" name="name" value="${p.name}" required placeholder="e.g. Wireless Earbuds">
+          <input type="text" name="name" value="${escapeHtml(p.name)}" required placeholder="e.g. Wireless Earbuds">
         </label>
         <label class="admin-field">
           <span>Brand</span>
-          <input type="text" name="brand" value="${p.brand || ""}" placeholder="e.g. Auralux">
+          <input type="text" name="brand" value="${escapeHtml(p.brand || "")}" placeholder="e.g. Auralux">
         </label>
         <label class="admin-field">
           <span>Category *</span>
           <select name="category" required>
-            ${categories
+            ${categoryList
               .map(
-                (c) =>
-                  `<option value="${c.name}" ${c.name === p.category ? "selected" : ""}>${c.name}</option>`
+                (name) =>
+                  `<option value="${escapeHtml(name)}" ${name === p.category ? "selected" : ""}>${escapeHtml(name)}</option>`
               )
               .join("")}
           </select>
@@ -102,31 +117,31 @@ export default function AdminProductForm(product = null, categories = []) {
           <span>Select preset asset</span>
           <select id="preset-image-select">
             <option value="">Keep current / custom URL</option>
-            ${ASSET_OPTIONS.map((a) => `<option value="${assetUrl(a.file)}">${a.label}</option>`).join("")}
+            ${ASSET_OPTIONS.map((a) => `<option value="${a.file}">${a.label}</option>`).join("")}
           </select>
         </label>
         <label class="admin-field">
-          <span>Or upload small image (&lt; 150 KB)</span>
+          <span>Or upload image (auto-resized)</span>
           <input type="file" id="product-image-upload" accept="image/*">
         </label>
         <label class="admin-field admin-field-full">
           <span>Image URL / Path *</span>
-          <input type="text" name="image" id="product-image-input" value="${p.image}">
+          <input type="text" name="image" id="product-image-input" value="${escapeHtml(p.image)}">
         </label>
         <div class="admin-field admin-field-full">
           <span>Image preview</span>
-          <img src="${p.image}" alt="Product preview" id="product-image-preview" class="admin-image-preview">
+          <img src="${resolveAssetUrl(p.image)}" alt="Product preview" id="product-image-preview" class="admin-image-preview">
         </div>
         <label class="admin-field admin-field-full">
           <span>Description</span>
-          <textarea name="description" rows="3" placeholder="Short product description">${p.description || ""}</textarea>
+          <textarea name="description" rows="3" placeholder="Short product description">${escapeHtml(p.description || "")}</textarea>
         </label>
       </div>
 
       <div id="product-form-error" class="admin-msg is-error" hidden></div>
 
       <div class="admin-actions-row">
-        <button type="submit" class="btn btn-primary btn-sm">Save Product</button>
+        <button type="submit" id="save-product-btn" class="btn btn-primary btn-sm">Save Product</button>
       </div>
     </form>`;
 }

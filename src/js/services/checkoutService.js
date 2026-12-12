@@ -1,7 +1,6 @@
-import { readStorage, removeStorage, writeStorage } from "../utils/storage.js";
 import { validateVoucher } from "./voucherService.js";
 
-const CHECKOUT_KEY = "trendora_checkout";
+const CHECKOUT_KEY = "trendora_checkout_draft";
 
 export const SHIPPING_METHODS = [
   {
@@ -50,18 +49,36 @@ export function getCheckoutState() {
     paymentMethod: "cash_on_delivery",
     voucherCode: "",
   };
-  const saved = readStorage(CHECKOUT_KEY, null);
-  return saved && typeof saved === "object" ? { ...defaults, ...saved } : defaults;
+  try {
+    if (typeof sessionStorage === "undefined") return defaults;
+    const raw = sessionStorage.getItem(CHECKOUT_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    return saved && typeof saved === "object" ? { ...defaults, ...saved } : defaults;
+  } catch {
+    return defaults;
+  }
 }
 
 export function updateCheckoutState(patch) {
   const next = { ...getCheckoutState(), ...patch };
-  writeStorage(CHECKOUT_KEY, next);
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Ignore storage errors
+  }
   return next;
 }
 
 export function clearCheckoutState() {
-  removeStorage(CHECKOUT_KEY);
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.removeItem(CHECKOUT_KEY);
+    }
+  } catch {
+    // Ignore
+  }
 }
 
 export function getShippingMethod(id) {
@@ -74,9 +91,12 @@ export function getPaymentMethod(id) {
 
 /**
  * Centralized pricing and checkout calculation utility.
- * Used by both CartSummary and Checkout so totals never drift.
  */
-export function calculateCheckoutPricing(items = [], shippingMethodId = "standard", voucherCode = "") {
+export async function calculateCheckoutPricing(
+  items = [],
+  shippingMethodId = "standard",
+  voucherCode = ""
+) {
   const merchandiseSubtotal = items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
   const promoSavings = items.reduce((sum, i) => {
     if (i.originalPrice && i.originalPrice > i.unitPrice) {
@@ -91,7 +111,7 @@ export function calculateCheckoutPricing(items = [], shippingMethodId = "standar
 
   const voucherResult =
     voucherCode && items.length > 0
-      ? validateVoucher(voucherCode, merchandiseSubtotal, baseShippingFee, hasPromoItems)
+      ? await validateVoucher(voucherCode, merchandiseSubtotal, baseShippingFee, hasPromoItems)
       : { valid: false, discount: 0, voucher: null, reason: "" };
 
   const voucherDiscount = voucherResult.valid ? voucherResult.discount : 0;

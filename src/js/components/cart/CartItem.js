@@ -1,4 +1,4 @@
-import { formatPrice, icon } from "../../utils/utils.js";
+import { formatPrice, icon, resolveAssetUrl } from "../../utils/utils.js";
 import { routes } from "../../utils/routes.js";
 
 function renderAttributes(attributes = {}) {
@@ -33,7 +33,7 @@ export default function CartItem(item) {
       </label>
 
       <a href="${routes.product(item.productId)}" class="cart-item-media">
-        <img src="${item.image}" alt="${item.name}" width="96" height="96" loading="lazy">
+        <img src="${resolveAssetUrl(item.image)}" alt="${item.name}" width="96" height="96" loading="lazy">
       </a>
 
       <div class="cart-item-info">

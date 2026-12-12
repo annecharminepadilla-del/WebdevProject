@@ -1,37 +1,51 @@
 import "../../utils/layout.js";
-import { getProductById, getProducts, resolveVariant } from "../../services/productService.js";
+import { getActiveProducts, getProductById, resolveVariant } from "../../services/productService.js";
 import { getProductPricing } from "../../utils/promotions.js";
-import { formatPrice, renderRating, flash, icon } from "../../utils/utils.js";
+import { formatPrice, renderRating, flash, icon, resolveAssetUrl } from "../../utils/utils.js";
 import { routes } from "../../utils/routes.js";
 import ProductCard from "../../components/product/ProductCard.js";
 import { addToCart } from "../../services/cartService.js";
 
 const root = document.getElementById("product-root");
-const id = Number(new URLSearchParams(location.search).get("id"));
-const product = getProductById(id);
+const id = new URLSearchParams(location.search).get("id");
 
-if (!product) {
-  root.innerHTML = `
-    <div class="empty-state" style="margin-top:48px">
-      <h1>Product not found</h1>
-      <p class="muted">The product you're looking for doesn't exist or was removed.</p>
-      <a href="${routes.shop()}" class="btn btn-primary">Back to shop</a>
-    </div>`;
-} else {
-  renderProduct(product);
+async function initProduct() {
+  try {
+    const product = await getProductById(id);
+    if (!product) {
+      root.innerHTML = `
+        <div class="empty-state" style="margin-top:48px">
+          <h1>Product not found</h1>
+          <p class="muted">The product you're looking for doesn't exist or was removed.</p>
+          <a href="${routes.shop()}" class="btn btn-primary">Back to shop</a>
+        </div>`;
+      return;
+    }
+    const related = await getRelated(product);
+    renderProduct(product, related);
+  } catch (err) {
+    root.innerHTML = `
+      <div class="empty-state" style="margin-top:48px">
+        <h1>Unable to load product</h1>
+        <p class="muted">${err.message}</p>
+        <a href="${routes.shop()}" class="btn btn-primary">Back to shop</a>
+      </div>`;
+  }
 }
 
-function getRelated(p, limit = 4) {
-  const all = getProducts();
-  const same = all.filter((x) => x.category === p.category && x.id !== p.id);
+async function getRelated(p, limit = 4) {
+  const all = await getActiveProducts();
+  const same = all.filter((x) => x.category === p.category && String(x.id) !== String(p.id));
   const others = all.filter((x) => x.category !== p.category);
   return [...same, ...others].slice(0, limit);
 }
 
-function renderProduct(p) {
+function renderProduct(p, related = []) {
   document.title = `${p.name} | Trendora`;
 
-  const gallery = Array.isArray(p.images) && p.images.length ? p.images : [p.image];
+  const gallery = (Array.isArray(p.images) && p.images.length ? p.images : [p.image]).map(
+    resolveAssetUrl
+  );
   const colors = [
     { name: "Black", hex: "#111111" },
     { name: "Gray", hex: "#a3a8a5" },
@@ -188,7 +202,7 @@ function renderProduct(p) {
         </div>
         <a href="${routes.shop({ category: p.category })}" class="see-all">View more ${icon("arrow", 16)}</a>
       </div>
-      <div class="product-grid">${getRelated(p).map(ProductCard).join("")}</div>
+      <div class="product-grid">${related.map(ProductCard).join("")}</div>
     </section>`;
 
   wireEvents(p);
@@ -270,12 +284,12 @@ function wireEvents(p) {
       : { attributes: { Color: selectedColor } };
 
   const addBtn = document.getElementById("add-cart");
-  addBtn.addEventListener("click", () => {
-    const res = addToCart(p.id, Number(qty.value), getCartPayload());
+  addBtn.addEventListener("click", async () => {
+    const res = await addToCart(p.id, Number(qty.value), getCartPayload());
     flash(addBtn, res.ok ? "Added ✓" : "Out of stock");
   });
-  document.getElementById("buy-now").addEventListener("click", () => {
-    const res = addToCart(p.id, Number(qty.value), { ...getCartPayload(), selected: true });
+  document.getElementById("buy-now").addEventListener("click", async () => {
+    const res = await addToCart(p.id, Number(qty.value), { ...getCartPayload(), selected: true });
     if (res.ok) {
       location.href = routes.checkout();
     }
@@ -307,3 +321,5 @@ function wireEvents(p) {
   tabs.forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
   showTab("description");
 }
+
+initProduct();

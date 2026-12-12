@@ -1,4 +1,4 @@
-import { formatPrice, renderRating } from "../../utils/utils.js";
+import { formatPrice, renderRating, resolveAssetUrl } from "../../utils/utils.js";
 import { getProductPricing } from "../../utils/promotions.js";
 import { routes } from "../../utils/routes.js";
 
@@ -41,7 +41,7 @@ export default function ProductCard(product) {
         <div class="card-media">
           ${badge}
           ${endingSoonBadge}
-          <img src="${product.image}" alt="${product.name}" width="400" height="400" loading="lazy">
+          <img src="${resolveAssetUrl(product.image)}" alt="${product.name}" width="400" height="400" loading="lazy">
         </div>
         <div class="card-body">
           <span class="chip">${product.category}</span>

@@ -1,33 +1,40 @@
-import { mockVouchers } from "../mocks/vouchers.js";
-import { readStorage, writeStorage } from "../utils/storage.js";
+import { api } from "../utils/apiClient.js";
+import { getSession } from "./authService.js";
 
-const VOUCHER_USAGE_KEY = "trendora_vouchers";
-
-export function getUsedVoucherCodes() {
-  const data = readStorage(VOUCHER_USAGE_KEY, []);
-  return Array.isArray(data) ? data : [];
+export async function getVouchers() {
+  const list = await api.get("/vouchers");
+  return Array.isArray(list) ? list : [];
 }
 
-export function markVoucherUsed(code) {
+export async function markVoucherUsed(code) {
   if (!code) return;
   const upper = String(code).trim().toUpperCase();
-  const voucher = mockVouchers.find((v) => v.code === upper);
+  const vouchers = await getVouchers();
+  const voucher = vouchers.find((v) => v.code === upper);
   if (!voucher || !voucher.singleUse) return;
 
-  const used = getUsedVoucherCodes();
-  if (!used.includes(upper)) {
-    used.push(upper);
-    writeStorage(VOUCHER_USAGE_KEY, used);
+  const userId = getSession()?.userId || "guest";
+  const usedBy = Array.isArray(voucher.usedBy) ? [...voucher.usedBy] : [];
+  if (!usedBy.includes(userId)) {
+    usedBy.push(userId);
+    await api.patch(`/vouchers/${encodeURIComponent(voucher.id)}`, { usedBy });
   }
 }
 
-export function validateVoucher(rawCode, subtotal, shippingFee = 0, hasPromoItems = false, now = new Date()) {
+export async function validateVoucher(
+  rawCode,
+  subtotal,
+  shippingFee = 0,
+  hasPromoItems = false,
+  now = new Date()
+) {
   const code = String(rawCode || "").trim().toUpperCase();
   if (!code) {
     return { valid: false, discount: 0, reason: "Please enter a voucher code." };
   }
 
-  const voucher = mockVouchers.find((v) => v.code === code);
+  const vouchers = await getVouchers();
+  const voucher = vouchers.find((v) => v.code === code);
   if (!voucher) {
     return { valid: false, discount: 0, reason: `Voucher "${code}" does not exist.` };
   }
@@ -37,7 +44,8 @@ export function validateVoucher(rawCode, subtotal, shippingFee = 0, hasPromoItem
     return { valid: false, discount: 0, reason: `Voucher "${code}" has expired.` };
   }
 
-  if (voucher.singleUse && getUsedVoucherCodes().includes(code)) {
+  const userId = getSession()?.userId || "guest";
+  if (voucher.singleUse && Array.isArray(voucher.usedBy) && voucher.usedBy.includes(userId)) {
     return { valid: false, discount: 0, reason: `Voucher "${code}" has already been used.` };
   }
 

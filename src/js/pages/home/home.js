@@ -1,8 +1,6 @@
 import "../../utils/layout.js";
 import { getActiveProducts } from "../../services/productService.js";
 import { features, promos, brands, categoryImages, heroSlides, popularCategory } from "../../mocks/homepage.js";
-
-const products = getActiveProducts();
 import { mount } from "../../utils/utils.js";
 import { routes } from "../../utils/routes.js";
 import SectionHeader from "../../components/common/SectionHeader.js";
@@ -13,57 +11,68 @@ import FilterTabs from "../../components/common/FilterTabs.js";
 import PromoCard from "../../components/common/PromoCard.js";
 import FeatureCard from "../../components/common/FeatureCard.js";
 
-// map categories into objects to directly pass to the components
-const categoryNames = [...new Set(products.map((p) => p.category))];
-const categories = categoryNames.map((name) => ({
-  name,
-  count: products.filter((p) => p.category === name).length,
-  image: categoryImages[name]
-}));
+async function initHome() {
+  let products = [];
+  try {
+    products = await getActiveProducts();
+  } catch (err) {
+    mount(
+      "recommended-grid",
+      `<div class="empty-state"><h3>Unable to load products</h3><p class="muted">${err.message}</p></div>`
+    );
+    return;
+  }
 
-const byRating = (list) => [...list].sort((a, b) => b.rating - a.rating);
-const newest = [...products].sort((a, b) => b.id - a.id);
+  const categoryNames = [...new Set(products.map((p) => p.category))];
+  const categories = categoryNames.map((name) => ({
+    name,
+    count: products.filter((p) => p.category === name).length,
+    image: categoryImages[name],
+  }));
 
-const recommended = byRating(products).slice(0, 4);
-const popular = byRating(products.filter((p) => p.category === popularCategory)).slice(0, 4);
-const getNewArrivals = (category) =>
-  (category === "All" ? newest : newest.filter((p) => p.category === category)).slice(0, 8);
+  const byRating = (list) => [...list].sort((a, b) => b.rating - a.rating);
+  const newest = [...products].sort((a, b) => Number(b.id) - Number(a.id));
 
-// ---- Render: each section writes once into its own placeholder ----------
-// The header, footer and page shell are never touched.
-mount("category-head", SectionHeader({ title: "Explore our categories", subtitle: "Browse by what you need", link: { href: routes.shop(), label: "View all" } }));
-mount("category-grid", categories.map(CategoryCard).join(""));
+  const recommended = byRating(products).slice(0, 4);
+  const popular = byRating(products.filter((p) => p.category === popularCategory)).slice(0, 4);
+  const getNewArrivals = (category) =>
+    (category === "All" ? newest : newest.filter((p) => p.category === category)).slice(0, 8);
 
-mount("recommended-head", SectionHeader({ title: "Recommended for you", subtitle: "Top-rated picks from our customers", link: { href: routes.shop({ sort: "rating" }), label: "View all" } }));
-mount("recommended-grid", ProductGrid(recommended));
+  mount("category-head", SectionHeader({ title: "Explore our categories", subtitle: "Browse by what you need", link: { href: routes.shop(), label: "View all" } }));
+  mount("category-grid", categories.map(CategoryCard).join(""));
 
-mount("brands-head", SectionHeader({ title: "Shop by brand", subtitle: "Find your favorites" }));
-mount("brand-grid", brands.map(BrandCard).join(""));
+  mount("recommended-head", SectionHeader({ title: "Recommended for you", subtitle: "Top-rated picks from our customers", link: { href: routes.shop({ sort: "rating" }), label: "View all" } }));
+  mount("recommended-grid", ProductGrid(recommended));
 
-mount("arrivals-head", SectionHeader({ title: "New arrivals", subtitle: "Just added to the store", link: { href: routes.shop(), label: "View all" } }));
-mount("arrivals-tabs", FilterTabs(["All", ...categoryNames]));
-mount("arrivals-grid", ProductGrid(getNewArrivals("All")));
+  mount("brands-head", SectionHeader({ title: "Shop by brand", subtitle: "Find your favorites" }));
+  mount("brand-grid", brands.map(BrandCard).join(""));
 
-mount("promo-grid", promos.map(PromoCard).join(""));
+  mount("arrivals-head", SectionHeader({ title: "New arrivals", subtitle: "Just added to the store", link: { href: routes.shop(), label: "View all" } }));
+  mount("arrivals-tabs", FilterTabs(["All", ...categoryNames]));
+  mount("arrivals-grid", ProductGrid(getNewArrivals("All")));
 
-mount("popular-head", SectionHeader({ title: `Popular in ${popularCategory}`, subtitle: "Customer favorites", link: { href: routes.shop({ category: popularCategory }), label: "View all" } }));
-mount("popular-grid", ProductGrid(popular));
+  mount("promo-grid", promos.map(PromoCard).join(""));
 
-mount("why-head", SectionHeader({ title: "Why shop with us?", subtitle: "What you can count on with every order" }));
-mount("features", features.map(FeatureCard).join(""));
+  mount("popular-head", SectionHeader({ title: `Popular in ${popularCategory}`, subtitle: "Customer favorites", link: { href: routes.shop({ category: popularCategory }), label: "View all" } }));
+  mount("popular-grid", ProductGrid(popular));
 
-// Only the pressed state and the grid's contents change; nothing else re-renders.
-const arrivalsTabs = document.getElementById("arrivals-tabs");
-const arrivalsGrid = document.getElementById("arrivals-grid");
+  mount("why-head", SectionHeader({ title: "Why shop with us?", subtitle: "What you can count on with every order" }));
+  mount("features", features.map(FeatureCard).join(""));
 
-arrivalsTabs?.addEventListener("click", (e) => {
-  const tab = e.target.closest("[data-filter]");
-  if (!tab || tab.getAttribute("aria-pressed") === "true") return;
+  const arrivalsTabs = document.getElementById("arrivals-tabs");
+  const arrivalsGrid = document.getElementById("arrivals-grid");
 
-  arrivalsTabs.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
-  tab.setAttribute("aria-pressed", "true");
-  arrivalsGrid.innerHTML = ProductGrid(getNewArrivals(tab.dataset.filter));
-});
+  arrivalsTabs?.addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-filter]");
+    if (!tab || tab.getAttribute("aria-pressed") === "true") return;
+
+    arrivalsTabs.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+    tab.setAttribute("aria-pressed", "true");
+    arrivalsGrid.innerHTML = ProductGrid(getNewArrivals(tab.dataset.filter));
+  });
+}
+
+initHome();
 
 // ---- Hero image slider ----------------------------------------------------
 function initHeroSlider() {

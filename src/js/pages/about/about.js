@@ -1,13 +1,18 @@
 import "../../utils/layout.js";
 import { getActiveProducts } from "../../services/productService.js";
 import { getActivePromotionProducts } from "../../utils/promotions.js";
-
-const products = getActiveProducts();
 import { mount } from "../../utils/utils.js";
 import { routes } from "../../utils/routes.js";
 import SectionHeader from "../../components/common/SectionHeader.js";
 import BentoCard from "../../components/common/BentoCard.js";
 import FeatureCard from "../../components/common/FeatureCard.js";
+
+let products = [];
+try {
+  products = await getActiveProducts();
+} catch (err) {
+  console.warn("About page failed to fetch live catalog metrics:", err);
+}
 
 const asset = (file) => new URL(`../../../assets/images/${file}`, import.meta.url).href;
 

@@ -1,3 +1,4 @@
+import { api } from "../utils/apiClient.js";
 import { getAddressById, validateAddress } from "./addressService.js";
 import { getSession } from "./authService.js";
 import { getSelectedCartItems, removePurchasedItems } from "./cartService.js";
@@ -12,10 +13,7 @@ import {
   restoreStockForOrder,
   validateStockForItems,
 } from "./inventoryService.js";
-import { readStorage, writeStorage } from "../utils/storage.js";
 import { markVoucherUsed, validateVoucher } from "./voucherService.js";
-
-const ORDERS_KEY = "trendora_orders";
 
 export const ORDER_TIMELINE_STATUSES = [
   "pending",
@@ -48,17 +46,22 @@ export const ALLOWED_STATUS_TRANSITIONS = {
   failed: [],
 };
 
-export function getOrders() {
-  const list = readStorage(ORDERS_KEY, []);
+export async function getOrders({ customerId = null } = {}) {
+  const list = await api.get("/orders");
   if (!Array.isArray(list)) return [];
-  return [...list].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const filtered = customerId
+    ? list.filter((o) => o.customerId === customerId)
+    : list;
+  return [...filtered].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
-export function getOrderById(idOrNumber) {
+export async function getOrderById(idOrNumber) {
   if (!idOrNumber) return null;
+  const orders = await getOrders();
   return (
-    getOrders().find(
+    orders.find(
       (o) =>
+        o.id === idOrNumber ||
         o._id === idOrNumber ||
         o.orderNumber.toLowerCase() === String(idOrNumber).toLowerCase()
     ) || null
@@ -73,15 +76,20 @@ function nextOrderNumber(existingOrders, now) {
   return `TRD-${y}${m}${d}-${seq}`;
 }
 
-export function validateOrderPlacement({ addressId, shippingMethod, paymentMethod, voucherCode }) {
+export async function validateOrderPlacement({
+  addressId,
+  shippingMethod,
+  paymentMethod,
+  voucherCode,
+}) {
   const errors = [];
-  const selectedItems = getSelectedCartItems();
+  const selectedItems = await getSelectedCartItems();
 
   if (!selectedItems.length) {
     errors.push("Please select at least one item in your cart before placing an order.");
   }
 
-  const address = addressId ? getAddressById(addressId) : null;
+  const address = addressId ? await getAddressById(addressId) : null;
   if (!address) {
     errors.push("Please select or add a delivery address.");
   } else {
@@ -97,14 +105,14 @@ export function validateOrderPlacement({ addressId, shippingMethod, paymentMetho
     errors.push("Please select a payment method.");
   }
 
-  const stockCheck = validateStockForItems(selectedItems);
+  const stockCheck = await validateStockForItems(selectedItems);
   if (!stockCheck.valid) {
     errors.push(...stockCheck.errors);
   }
 
-  const pricing = calculateCheckoutPricing(selectedItems, shippingMethod, voucherCode);
+  const pricing = await calculateCheckoutPricing(selectedItems, shippingMethod, voucherCode);
   if (voucherCode) {
-    const voucherCheck = validateVoucher(
+    const voucherCheck = await validateVoucher(
       voucherCode,
       pricing.merchandiseSubtotal,
       pricing.shippingFee,
@@ -124,8 +132,8 @@ export function validateOrderPlacement({ addressId, shippingMethod, paymentMetho
   };
 }
 
-export function placeOrder({ addressId, shippingMethod, paymentMethod, voucherCode }) {
-  const validation = validateOrderPlacement({
+export async function placeOrder({ addressId, shippingMethod, paymentMethod, voucherCode }) {
+  const validation = await validateOrderPlacement({
     addressId,
     shippingMethod,
     paymentMethod,
@@ -136,18 +144,19 @@ export function placeOrder({ addressId, shippingMethod, paymentMethod, voucherCo
     return { ok: false, errors: validation.errors };
   }
 
-  const deductResult = deductStockForOrder(validation.selectedItems);
+  const deductResult = await deductStockForOrder(validation.selectedItems);
   if (!deductResult.ok) {
     return { ok: false, errors: deductResult.errors };
   }
 
   const now = new Date();
   const session = getSession();
-  const existingOrders = readStorage(ORDERS_KEY, []);
+  const existingOrders = await api.get("/orders");
   const orderId = `ord_${String(existingOrders.length + 1).padStart(3, "0")}_${now.getTime().toString(36)}`;
   const orderNumber = nextOrderNumber(existingOrders, now);
 
   const order = {
+    id: orderId,
     _id: orderId,
     orderNumber,
     createdAt: now.toISOString(),
@@ -207,51 +216,45 @@ export function placeOrder({ addressId, shippingMethod, paymentMethod, voucherCo
     },
   };
 
-  writeStorage(ORDERS_KEY, [...existingOrders, order]);
-  if (order.voucher?.code) {
-    markVoucherUsed(order.voucher.code);
+  const created = await api.post("/orders", order);
+  if (created.voucher?.code) {
+    await markVoucherUsed(created.voucher.code);
   }
-  removePurchasedItems(validation.selectedItems.map((i) => i.key));
+  await removePurchasedItems(validation.selectedItems.map((i) => i.key));
   clearCheckoutState();
 
-  return { ok: true, order };
+  return { ok: true, order: created };
 }
 
 export function canCancelOrder(order) {
   return Boolean(order && !["delivered", "cancelled", "failed"].includes(order.status));
 }
 
-export function cancelOrder(orderId) {
-  const list = readStorage(ORDERS_KEY, []);
-  const index = list.findIndex((o) => o._id === orderId || o.orderNumber === orderId);
-  if (index < 0) return { ok: false, error: "Order not found." };
+export async function cancelOrder(orderId) {
+  const current = await getOrderById(orderId);
+  if (!current) return { ok: false, error: "Order not found." };
 
-  const current = list[index];
   if (!canCancelOrder(current)) {
     return { ok: false, error: "This order can no longer be cancelled." };
   }
 
   let stockRestored = Boolean(current.stockRestored);
   if (!stockRestored) {
-    const restored = restoreStockForOrder(current);
+    const restored = await restoreStockForOrder(current);
     if (restored.ok) stockRestored = true;
   }
 
-  list[index] = {
-    ...current,
+  const updated = await api.patch(`/orders/${encodeURIComponent(current.id)}`, {
     status: "cancelled",
     stockRestored,
-  };
-  writeStorage(ORDERS_KEY, list);
-  return { ok: true, order: list[index] };
+  });
+  return { ok: true, order: updated };
 }
 
-export function updateOrderStatus(orderId, nextStatus) {
-  const list = readStorage(ORDERS_KEY, []);
-  const index = list.findIndex((o) => o._id === orderId || o.orderNumber === orderId);
-  if (index < 0) return { ok: false, error: "Order not found." };
+export async function updateOrderStatus(orderId, nextStatus) {
+  const current = await getOrderById(orderId);
+  if (!current) return { ok: false, error: "Order not found." };
 
-  const current = list[index];
   if (current.status === nextStatus) {
     return { ok: true, order: current };
   }
@@ -268,10 +271,8 @@ export function updateOrderStatus(orderId, nextStatus) {
     return cancelOrder(orderId);
   }
 
-  list[index] = {
-    ...current,
+  const updated = await api.patch(`/orders/${encodeURIComponent(current.id)}`, {
     status: nextStatus,
-  };
-  writeStorage(ORDERS_KEY, list);
-  return { ok: true, order: list[index] };
+  });
+  return { ok: true, order: updated };
 }

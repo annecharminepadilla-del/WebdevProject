@@ -3,11 +3,13 @@ import { getInventoryItems, LOW_STOCK_THRESHOLD } from "./inventoryService.js";
 import { getOrders } from "./orderService.js";
 import { getProducts } from "./productService.js";
 
-export function getDashboardMetrics() {
-  const products = getProducts({ includeInactive: true });
-  const orders = getOrders();
-  const customers = getCustomers();
-  const inventory = getInventoryItems(LOW_STOCK_THRESHOLD);
+export async function getDashboardMetrics() {
+  const [products, orders, customers, inventory] = await Promise.all([
+    getProducts({ includeInactive: true }),
+    getOrders(),
+    getCustomers(),
+    getInventoryItems(LOW_STOCK_THRESHOLD),
+  ]);
 
   const pendingOrders = orders.filter((o) => o.status === "pending");
   const completedOrders = orders.filter(
@@ -36,9 +38,8 @@ export function getDashboardMetrics() {
   };
 }
 
-export function getCustomersWithStats() {
-  const customers = getCustomers();
-  const orders = getOrders();
+export async function getCustomersWithStats() {
+  const [customers, orders] = await Promise.all([getCustomers(), getOrders()]);
 
   return customers.map((c) => {
     const customerOrders = orders.filter(

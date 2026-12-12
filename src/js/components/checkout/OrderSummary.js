@@ -3,7 +3,7 @@ import VoucherInput from "./VoucherInput.js";
 
 export default function OrderSummary(
   pricing,
-  { showPlaceOrder = true, voucherError = "" } = {}
+  { showPlaceOrder = true, voucherError = "", vouchers = [] } = {}
 ) {
   return `
     <div class="summary-card">
@@ -46,6 +46,7 @@ export default function OrderSummary(
         appliedCode: pricing.voucherCode,
         discount: pricing.voucherDiscount,
         error: voucherError,
+        vouchers,
       })}
 
       <div id="checkout-errors" class="form-error" hidden></div>

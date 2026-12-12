@@ -1,0 +1,392 @@
+[
+  {
+    "id": "1",
+    "name": "Wireless Bluetooth Headphones",
+    "brand": "Auralux",
+    "category": "Gadgets",
+    "price": 2199,
+    "image": "src/assets/images/products/prod-1.jpg",
+    "images": [
+      "src/assets/images/products/prod-1.jpg",
+      "src/assets/images/products/prod-1.1.jpg",
+      "src/assets/images/products/prod-1.2.webp",
+      "src/assets/images/products/prod-1.3.webp",
+      "src/assets/images/products/prod-1.5.webp"
+    ],
+    "rating": 4.8,
+    "stock": 25,
+    "description": "Comfortable wireless headphones with clear sound and long battery life.",
+    "variants": [
+      {
+        "id": "var_01_blk",
+        "attributes": {
+          "Color": "Black"
+        },
+        "stock": 12
+      },
+      {
+        "id": "var_01_slv",
+        "attributes": {
+          "Color": "Silver"
+        },
+        "stock": 8
+      },
+      {
+        "id": "var_01_mnt",
+        "attributes": {
+          "Color": "Mint"
+        },
+        "stock": 5
+      }
+    ],
+    "promotion": {
+      "enabled": true,
+      "type": "flash_sale",
+      "promoPrice": 1499,
+      "startsAt": "2026-12-01T00:00:00+08:00",
+      "endsAt": "2026-12-06T20:00:00+08:00"
+    },
+    "sku": "TRD-0001",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "2",
+    "name": "Mechanical Gaming Keyboard",
+    "category": "Gadgets",
+    "price": 2499,
+    "image": "src/assets/images/products/mech-1.webp",
+    "images": [
+      "src/assets/images/products/mech-1.webp",
+      "src/assets/images/products/mech-2.webp",
+      "src/assets/images/products/mech-3.webp",
+      "src/assets/images/products/mech-4.webp",
+      "src/assets/images/products/mech-5.webp"
+    ],
+    "rating": 4.7,
+    "stock": 18,
+    "description": "RGB mechanical keyboard with tactile switches and a durable design.",
+    "promotion": {
+      "enabled": true,
+      "type": "flash_sale",
+      "promoPrice": 1899,
+      "startsAt": "2026-11-01T00:00:00+08:00",
+      "endsAt": "2026-11-30T23:59:59+08:00"
+    },
+    "sku": "TRD-0002",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "3",
+    "name": "Wireless Gaming Mouse",
+    "category": "Gadgets",
+    "price": 1699,
+    "image": "src/assets/images/products/mouse-3.jpg",
+    "images": [
+      "src/assets/images/products/mouse-1.jpg",
+      "src/assets/images/products/mouse-2.jpg",
+      "src/assets/images/products/mouse-3.jpg"
+    ],
+    "rating": 4.6,
+    "stock": 32,
+    "description": "Lightweight wireless gaming mouse with adjustable DPI and RGB lighting.",
+    "promotion": {
+      "enabled": true,
+      "type": "regular",
+      "promoPrice": 1299,
+      "startsAt": "2026-12-01T00:00:00+08:00",
+      "endsAt": "2026-12-20T23:59:59+08:00"
+    },
+    "sku": "TRD-0003",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "4",
+    "name": "Oversized Cotton T-Shirt",
+    "brand": "Threadly",
+    "category": "Clothing",
+    "price": 799,
+    "image": "src/assets/images/Polo.png",
+    "images": [
+      "src/assets/images/Polo.png",
+      "src/assets/images/products/tshirt.jpg",
+      "src/assets/images/products/tshirt.avif"
+    ],
+    "rating": 4.5,
+    "stock": 50,
+    "description": "Soft and comfortable oversized cotton t-shirt for everyday wear.",
+    "variants": [
+      {
+        "id": "var_04_bg_m",
+        "attributes": {
+          "Color": "Beige",
+          "Size": "M"
+        },
+        "stock": 18
+      },
+      {
+        "id": "var_04_bg_l",
+        "attributes": {
+          "Color": "Beige",
+          "Size": "L"
+        },
+        "stock": 12
+      },
+      {
+        "id": "var_04_blk_m",
+        "attributes": {
+          "Color": "Black",
+          "Size": "M"
+        },
+        "stock": 10
+      },
+      {
+        "id": "var_04_blk_l",
+        "attributes": {
+          "Color": "Black",
+          "Size": "L"
+        },
+        "stock": 10
+      }
+    ],
+    "promotion": {
+      "enabled": true,
+      "type": "regular",
+      "promoPrice": 599,
+      "startsAt": "2026-12-01T00:00:00+08:00",
+      "endsAt": "2026-12-25T23:59:59+08:00"
+    },
+    "sku": "TRD-0004",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "5",
+    "name": "Classic Denim Jacket",
+    "category": "Clothing",
+    "price": 1899,
+    "image": "src/assets/images/products/prod-5.1.avif",
+    "images": [
+      "src/assets/images/products/prod-5.1.avif",
+      "src/assets/images/products/prod-5.2.jpg"
+    ],
+    "rating": 4.7,
+    "stock": 15,
+    "description": "Classic denim jacket with a timeless design and comfortable fit.",
+    "promotion": {
+      "enabled": true,
+      "type": "regular",
+      "promoPrice": 1499,
+      "startsAt": "2026-12-20T00:00:00+08:00",
+      "endsAt": "2026-12-31T23:59:59+08:00"
+    },
+    "sku": "TRD-0005",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "6",
+    "name": "Running Shoes",
+    "brand": "Stridewell",
+    "category": "Footwear",
+    "price": 2999,
+    "image": "src/assets/images/products/prod-6.avif",
+    "images": [
+      "src/assets/images/products/prod-6.avif",
+      "src/assets/images/products/prod-6.2.jpg",
+      "src/assets/images/products/prod-6.3.jpg"
+    ],
+    "rating": 4.8,
+    "stock": 20,
+    "description": "Lightweight running shoes designed for comfort and everyday training.",
+    "variants": [
+      {
+        "id": "var_06_wht_41",
+        "attributes": {
+          "Color": "White",
+          "Size": "41"
+        },
+        "stock": 6
+      },
+      {
+        "id": "var_06_wht_42",
+        "attributes": {
+          "Color": "White",
+          "Size": "42"
+        },
+        "stock": 8
+      },
+      {
+        "id": "var_06_blk_42",
+        "attributes": {
+          "Color": "Black",
+          "Size": "42"
+        },
+        "stock": 6
+      }
+    ],
+    "promotion": {
+      "enabled": true,
+      "type": "flash_sale",
+      "promoPrice": 2299,
+      "startsAt": "2026-12-03T00:00:00+08:00",
+      "endsAt": "2026-12-06T22:00:00+08:00"
+    },
+    "sku": "TRD-0006",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "7",
+    "name": "Canvas Backpack",
+    "category": "Bags",
+    "price": 1399,
+    "image": "src/assets/images/products/prod-7.webp",
+    "images": [
+      "src/assets/images/products/prod-7.webp",
+      "src/assets/images/products/prod-7.2.jpg"
+    ],
+    "rating": 4.4,
+    "stock": 28,
+    "description": "Durable canvas backpack with multiple compartments for daily use.",
+    "promotion": {
+      "enabled": true,
+      "type": "clearance",
+      "promoPrice": 899,
+      "startsAt": "2026-12-01T00:00:00+08:00",
+      "endsAt": "2026-12-12T23:59:59+08:00"
+    },
+    "sku": "TRD-0007",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "8",
+    "name": "Minimalist Wrist Watch",
+    "category": "Accessories",
+    "price": 2199,
+    "image": "src/assets/images/products/prod-8.jpg",
+    "images": [
+      "src/assets/images/products/prod-8.jpg",
+      "src/assets/images/products/prod-8.2.jpg",
+      "src/assets/images/products/prod-8.3.jpg"
+    ],
+    "rating": 4.6,
+    "stock": 12,
+    "description": "Minimalist wrist watch with a clean dial and adjustable strap.",
+    "promotion": {
+      "enabled": true,
+      "type": "clearance",
+      "promoPrice": 1499,
+      "startsAt": "2026-12-01T00:00:00+08:00",
+      "endsAt": "2026-12-06T18:00:00+08:00"
+    },
+    "sku": "TRD-0008",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "9",
+    "name": "RTX 4070 Ti Super 16GB Graphics Card",
+    "category": "Gaming",
+    "price": 42999,
+    "image": "src/assets/images/products/prod-9.png",
+    "images": [
+      "src/assets/images/products/prod-9.png",
+      "src/assets/images/products/prod-9.1.jpg",
+      "src/assets/images/products/prod-9.2.jpg"
+    ],
+    "rating": 4.9,
+    "stock": 14,
+    "description": "16GB GDDR6X GPU engineered for high-FPS 1440p and 4K open-world gaming like GTA VI.",
+    "promotion": {
+      "enabled": true,
+      "type": "regular",
+      "promoPrice": 37999,
+      "startsAt": "2026-12-01T00:00:00+08:00",
+      "endsAt": "2026-12-18T23:59:59+08:00"
+    },
+    "sku": "TRD-0009",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "10",
+    "name": "Leather Wallet",
+    "category": "Accessories",
+    "price": 899,
+    "image": "src/assets/images/products/prod-10.webp",
+    "images": [
+      "src/assets/images/products/prod-10.webp",
+      "src/assets/images/products/prod-10-1.jpg"
+    ],
+    "rating": 4.6,
+    "stock": 35,
+    "description": "Slim leather wallet with multiple card slots and a cash compartment.",
+    "promotion": {
+      "enabled": false,
+      "type": "clearance",
+      "promoPrice": 649,
+      "startsAt": "2026-12-01T00:00:00+08:00",
+      "endsAt": "2026-12-31T23:59:59+08:00"
+    },
+    "sku": "TRD-0010",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  },
+  {
+    "id": "11",
+    "name": "Grand Theft Auto VI (GTA 6)",
+    "brand": "FrameForge",
+    "category": "Gaming",
+    "price": 3999,
+    "image": "src/assets/images/products/gta-6.jpg",
+    "images": [
+      "src/assets/images/products/gta-6.jpg",
+      "src/assets/images/products/gta-6-2.jpg",
+      "src/assets/images/products/gta-6-3.jpg"
+    ],
+    "rating": 4.9,
+    "stock": 30,
+    "description": "Pre-order Grand Theft Auto VI with next-gen Vice City open-world action.",
+    "variants": [
+      {
+        "id": "var_13_std",
+        "attributes": {
+          "Edition": "Standard Edition"
+        },
+        "stock": 20
+      },
+      {
+        "id": "var_13_dlx",
+        "attributes": {
+          "Edition": "Deluxe Edition"
+        },
+        "stock": 10
+      }
+    ],
+    "promotion": {
+      "enabled": true,
+      "type": "regular",
+      "promoPrice": 3499,
+      "startsAt": "2026-12-01T00:00:00+08:00",
+      "endsAt": "2026-12-31T23:59:59+08:00"
+    },
+    "sku": "TRD-0011",
+    "status": "active",
+    "createdAt": "2026-12-01T00:00:00+08:00",
+    "updatedAt": "2026-12-01T00:00:00+08:00"
+  }
+]

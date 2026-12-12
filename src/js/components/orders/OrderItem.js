@@ -1,4 +1,4 @@
-import { formatPrice } from "../../utils/utils.js";
+import { formatPrice, resolveAssetUrl } from "../../utils/utils.js";
 
 export default function OrderItem(item) {
   const attrs = Object.entries(item.attributes || {})
@@ -7,7 +7,7 @@ export default function OrderItem(item) {
 
   return `
     <div class="order-line-item">
-      <img src="${item.image}" alt="${item.name}" width="72" height="72" loading="lazy">
+      <img src="${resolveAssetUrl(item.image)}" alt="${item.name}" width="72" height="72" loading="lazy">
       <div class="order-line-info">
         <strong>${item.name}</strong>
         <div class="cart-variants">${attrs}</div>

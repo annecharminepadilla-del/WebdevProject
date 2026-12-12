@@ -1,8 +1,6 @@
 import "../../utils/layout.js";
 import { getActiveProducts } from "../../services/productService.js";
 import { dealsCampaign } from "../../mocks/campaigns.js";
-
-const products = getActiveProducts();
 import { categoryImages } from "../../mocks/homepage.js";
 import {
   categorizePromotions,
@@ -21,6 +19,16 @@ import PromoBanner from "../../components/common/PromoBanner.js";
 
 const asset = (file) => new URL(`../../../assets/images/${file}`, import.meta.url).href;
 const pad = (n) => String(n).padStart(2, "0");
+
+let products = [];
+try {
+  products = await getActiveProducts();
+} catch (err) {
+  mount(
+    "featured-deals-grid",
+    `<div class="empty-state"><h3>Unable to load deals</h3><p class="muted">${err.message}</p></div>`
+  );
+}
 
 // ---- 1. Resolve active promotions using current date/time -----------------
 const now = new Date();

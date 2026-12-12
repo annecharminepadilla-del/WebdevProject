@@ -5,7 +5,6 @@ import { routes } from "../../utils/routes.js";
 const params = new URLSearchParams(location.search);
 const redirectParam = params.get("redirect");
 
-// Redirect already-authenticated users based on their stored role
 const existing = getSession();
 if (existing) {
   location.replace(existing.role === "admin" ? routes.adminDashboard() : routes.home());
@@ -53,37 +52,30 @@ togglePasswordBtn?.addEventListener("click", () => {
   togglePasswordBtn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
 });
 
-form?.addEventListener("submit", (e) => {
+async function handleLogin(identifier, password) {
+  if (errorEl) errorEl.hidden = true;
+  try {
+    const res = await login(identifier, password);
+    if (!res.ok) {
+      showError(res.error);
+      return;
+    }
+    redirectByRole(res.user.role);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+form?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (errorEl) errorEl.hidden = true;
-
   const fd = new FormData(form);
-  const res = login(fd.get("identifier"), fd.get("password"));
-
-  if (!res.ok) {
-    showError(res.error);
-    return;
-  }
-
-  redirectByRole(res.user.role);
+  await handleLogin(fd.get("identifier"), fd.get("password"));
 });
 
-customerDemoBtn?.addEventListener("click", () => {
-  if (errorEl) errorEl.hidden = true;
-  const res = login("customer@trendora.com", "Customer123!");
-  if (!res.ok) {
-    showError(res.error);
-    return;
-  }
-  redirectByRole(res.user.role);
-});
+customerDemoBtn?.addEventListener("click", () =>
+  handleLogin("customer@trendora.com", "Customer123!")
+);
 
-adminDemoBtn?.addEventListener("click", () => {
-  if (errorEl) errorEl.hidden = true;
-  const res = login("admin@trendora.com", "Admin123!");
-  if (!res.ok) {
-    showError(res.error);
-    return;
-  }
-  redirectByRole(res.user.role);
-});
+adminDemoBtn?.addEventListener("click", () =>
+  handleLogin("admin@trendora.com", "Admin123!")
+);

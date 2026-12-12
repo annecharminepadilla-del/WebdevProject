@@ -1,0 +1,25 @@
+{
+  "name": "webdevproject",
+  "version": "1.0.0",
+  "description": "```\r WebdevProject/\r ├── src/\r │   ├── assets/\r │   │   └── images/\r │   │       └── headphones.png\r │   │\r │   ├── css/\r │   │   └── style.css\r │   │\r │   ├── js/\r │   │   ├── components/\r │   │   └── mocks/\r │   │\r │   └── pages/\r │\r ├── .gitattributes\r ├── index.html\r ├── README.md\r └── Webdev\r ```",
+  "main": "index.js",
+  "scripts": {
+    "server": "json-server --watch db/db.json --port 3000",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/annecharminepadilla-del/WebdevProject.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/annecharminepadilla-del/WebdevProject/issues"
+  },
+  "homepage": "https://github.com/annecharminepadilla-del/WebdevProject#readme",
+  "devDependencies": {
+    "json-server": "^1.0.0-beta.15"
+  }
+}

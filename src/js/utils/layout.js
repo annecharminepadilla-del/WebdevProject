@@ -3,8 +3,6 @@ import { addToCart, updateCartCount } from "../services/cartService.js";
 import { flash } from "./utils.js";
 import { routes } from "./routes.js";
 
-// Headers are static HTML in every page.
-// layout.js enhances interactive elements (cart count, auth state, add-to-cart, footer fallback).
 const footer = document.getElementById("site-footer");
 
 if (footer && !footer.hasChildNodes()) footer.innerHTML = `
@@ -48,7 +46,7 @@ function syncAuthLink() {
 
 syncAuthLink();
 
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const authLink = e.target.closest("[data-auth-link][data-logged-in='true']");
   if (authLink) {
     e.preventDefault();
@@ -61,6 +59,11 @@ document.addEventListener("click", (e) => {
 
   const btn = e.target.closest("[data-add-to-cart]");
   if (!btn) return;
-  const res = addToCart(Number(btn.dataset.addToCart));
-  flash(btn, res.ok ? "Added ✓" : "Out of stock");
+  try {
+    const res = await addToCart(btn.dataset.addToCart);
+    flash(btn, res.ok ? "Added ✓" : "Out of stock");
+  } catch (err) {
+    flash(btn, "API offline");
+    console.error(err);
+  }
 });

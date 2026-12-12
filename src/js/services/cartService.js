@@ -1,9 +1,32 @@
+import { api } from "../utils/apiClient.js";
 import { getProductPricing } from "../utils/promotions.js";
-import { getAvailableStock, getProductById, resolveVariant } from "./productService.js";
-import { readStorage, removeStorage, writeStorage } from "../utils/storage.js";
+import { getSession } from "./authService.js";
+import {
+  getAvailableStock,
+  getProductById,
+  getProducts,
+  resolveVariant,
+} from "./productService.js";
 
-const CART_KEY = "trendora_cart";
-const LEGACY_CART_KEY = "trendora-cart";
+const GUEST_CART_KEY = "trendora_guest_id";
+
+function getOwnerKey() {
+  const session = getSession();
+  if (session?.userId) return session.userId;
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      let gid = sessionStorage.getItem(GUEST_CART_KEY);
+      if (!gid) {
+        gid = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        sessionStorage.setItem(GUEST_CART_KEY, gid);
+      }
+      return gid;
+    }
+  } catch {
+    // Fallback
+  }
+  return "guest_default";
+}
 
 function serializeAttrs(attributes = {}) {
   return Object.keys(attributes)
@@ -17,61 +40,32 @@ export function makeCartItemKey(productId, variantId = null, attributes = {}) {
   return `${productId}::${suffix}`;
 }
 
-function normalizeLegacyItems(rawList) {
-  if (!Array.isArray(rawList)) return [];
-  return rawList
-    .filter((entry) => entry && (entry.productId || entry.id))
-    .map((entry) => {
-      const productId = Number(entry.productId || entry.id);
-      const product = getProductById(productId);
-      const variant = resolveVariant(product, entry.variantId, entry.attributes);
-      const variantId = variant ? variant.id : entry.variantId || null;
-      const attributes = variant ? { ...variant.attributes } : entry.attributes || {};
-      const qty = Math.max(1, Number(entry.qty) || 1);
+export async function getCart() {
+  const ownerKey = getOwnerKey();
+  const rows = await api.get(`/carts?ownerKey=${encodeURIComponent(ownerKey)}`);
+  return Array.isArray(rows) ? rows : [];
+}
 
-      return {
-        key: entry.key || makeCartItemKey(productId, variantId, attributes),
-        productId,
-        variantId,
-        attributes,
-        qty,
-        selected: entry.selected !== undefined ? Boolean(entry.selected) : true,
-      };
+export async function updateCartCount() {
+  try {
+    const cart = await getCart();
+    const count = cart.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+    if (typeof document === "undefined") return;
+    document.querySelectorAll("[data-cart-count]").forEach((el) => {
+      el.textContent = count;
+      el.hidden = count === 0;
     });
-}
-
-export function getCart() {
-  const current = readStorage(CART_KEY, null);
-  if (Array.isArray(current)) return current;
-
-  // Safe one-time migration from legacy `trendora-cart`
-  const legacy = readStorage(LEGACY_CART_KEY, null);
-  if (Array.isArray(legacy) && legacy.length) {
-    const migrated = normalizeLegacyItems(legacy);
-    writeStorage(CART_KEY, migrated);
-    removeStorage(LEGACY_CART_KEY);
-    return migrated;
+  } catch {
+    // Do not crash header badge if API is offline
   }
-
-  return [];
 }
 
-function saveCart(cart) {
-  writeStorage(CART_KEY, cart);
-  updateCartCount();
-}
-
-export function updateCartCount() {
-  const count = getCart().reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-  if (typeof document === "undefined") return;
-  document.querySelectorAll("[data-cart-count]").forEach((el) => {
-    el.textContent = count;
-    el.hidden = count === 0;
-  });
-}
-
-export function addToCart(productId, qty = 1, { variantId = null, attributes = null, selected = true } = {}) {
-  const product = getProductById(productId);
+export async function addToCart(
+  productId,
+  qty = 1,
+  { variantId = null, attributes = null, selected = true } = {}
+) {
+  const product = await getProductById(productId);
   if (!product) return { ok: false, error: "Product not found." };
 
   const variant = resolveVariant(product, variantId, attributes);
@@ -83,18 +77,24 @@ export function addToCart(productId, qty = 1, { variantId = null, attributes = n
     return { ok: false, error: "This item is currently out of stock." };
   }
 
-  const cart = getCart();
+  const ownerKey = getOwnerKey();
+  const cart = await getCart();
   const key = makeCartItemKey(product.id, resolvedVariantId, resolvedAttrs);
   const existing = cart.find((i) => i.key === key);
   const addQty = Math.max(1, Number(qty) || 1);
 
   if (existing) {
-    existing.qty = Math.min(available, existing.qty + addQty);
-    if (selected) existing.selected = true;
+    const nextQty = Math.min(available, existing.qty + addQty);
+    await api.patch(`/carts/${encodeURIComponent(existing.id)}`, {
+      qty: nextQty,
+      selected: selected ? true : existing.selected,
+    });
   } else {
-    cart.push({
+    await api.post("/carts", {
+      id: `crt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ownerKey,
       key,
-      productId: product.id,
+      productId: String(product.id),
       variantId: resolvedVariantId,
       attributes: resolvedAttrs,
       qty: Math.min(available, addQty),
@@ -102,63 +102,75 @@ export function addToCart(productId, qty = 1, { variantId = null, attributes = n
     });
   }
 
-  saveCart(cart);
+  await updateCartCount();
   return { ok: true, key };
 }
 
-export function updateCartQty(itemKey, nextQty) {
-  const cart = getCart();
+export async function updateCartQty(itemKey, nextQty) {
+  const cart = await getCart();
   const item = cart.find((i) => i.key === itemKey);
   if (!item) return { ok: false, error: "Cart item not found." };
 
-  const product = getProductById(item.productId);
+  const product = await getProductById(item.productId);
   const available = getAvailableStock(product, item.variantId);
   if (available <= 0) return { ok: false, error: "Item is out of stock." };
 
   const clamped = Math.min(Math.max(1, Number(nextQty) || 1), available);
-  item.qty = clamped;
-  saveCart(cart);
+  await api.patch(`/carts/${encodeURIComponent(item.id)}`, { qty: clamped });
+  await updateCartCount();
   return { ok: true, qty: clamped };
 }
 
-export function removeCartItem(itemKey) {
-  const next = getCart().filter((i) => i.key !== itemKey);
-  saveCart(next);
-}
-
-export function toggleCartItem(itemKey, selected) {
-  const cart = getCart();
+export async function removeCartItem(itemKey) {
+  const cart = await getCart();
   const item = cart.find((i) => i.key === itemKey);
   if (!item) return;
-  item.selected = Boolean(selected);
-  saveCart(cart);
+  await api.delete(`/carts/${encodeURIComponent(item.id)}`);
+  await updateCartCount();
 }
 
-export function toggleSelectAll(selected) {
-  const cart = getCart().map((item) => {
-    const product = getProductById(item.productId);
-    const available = getAvailableStock(product, item.variantId);
-    return {
-      ...item,
-      selected: available > 0 ? Boolean(selected) : false,
-    };
-  });
-  saveCart(cart);
+export async function toggleCartItem(itemKey, selected) {
+  const cart = await getCart();
+  const item = cart.find((i) => i.key === itemKey);
+  if (!item) return;
+  await api.patch(`/carts/${encodeURIComponent(item.id)}`, { selected: Boolean(selected) });
 }
 
-export function removePurchasedItems(itemKeys = []) {
+export async function toggleSelectAll(selected) {
+  const [cart, products] = await Promise.all([
+    getCart(),
+    getProducts({ includeInactive: true }),
+  ]);
+
+  await Promise.all(
+    cart.map((item) => {
+      const product = products.find((p) => String(p.id) === String(item.productId));
+      const available = getAvailableStock(product, item.variantId);
+      const nextSelected = available > 0 ? Boolean(selected) : false;
+      return api.patch(`/carts/${encodeURIComponent(item.id)}`, { selected: nextSelected });
+    })
+  );
+}
+
+export async function removePurchasedItems(itemKeys = []) {
   const keySet = new Set(itemKeys);
-  const remaining = getCart().filter((item) => !keySet.has(item.key));
-  saveCart(remaining);
+  const cart = await getCart();
+  const toDelete = cart.filter((item) => keySet.has(item.key));
+  await Promise.all(
+    toDelete.map((item) => api.delete(`/carts/${encodeURIComponent(item.id)}`))
+  );
+  await updateCartCount();
 }
 
-/**
- * Enriches raw cart entries with live product pricing, variant details, stock, and subtotal.
- */
-export function getCartWithDetails(now = new Date()) {
-  return getCart()
+export async function getCartWithDetails(now = new Date()) {
+  const [cart, products] = await Promise.all([
+    getCart(),
+    getProducts({ includeInactive: true }),
+  ]);
+
+  return cart
     .map((entry) => {
-      const product = getProductById(entry.productId);
+      const product = products.find((p) => String(p.id) === String(entry.productId));
       if (!product) return null;
 
       const variant = resolveVariant(product, entry.variantId, entry.attributes);
@@ -167,6 +179,7 @@ export function getCartWithDetails(now = new Date()) {
       const qty = Math.max(1, Number(entry.qty) || 1);
 
       return {
+        id: entry.id,
         key: entry.key,
         productId: product.id,
         variantId: variant?.id || entry.variantId || null,
@@ -190,6 +203,7 @@ export function getCartWithDetails(now = new Date()) {
     .filter(Boolean);
 }
 
-export function getSelectedCartItems(now = new Date()) {
-  return getCartWithDetails(now).filter((item) => item.selected && !item.outOfStock && item.qty > 0);
+export async function getSelectedCartItems(now = new Date()) {
+  const items = await getCartWithDetails(now);
+  return items.filter((item) => item.selected && !item.outOfStock && item.qty > 0);
 }

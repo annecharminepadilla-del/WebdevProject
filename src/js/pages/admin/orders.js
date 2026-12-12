@@ -66,7 +66,7 @@ if (session) {
           </label>
           ${
             allowed.length > 0
-              ? `<button type="button" class="btn btn-primary btn-sm" data-update-status="${order._id}">Apply Status</button>`
+              ? `<button type="button" class="btn btn-primary btn-sm" data-update-status="${order.id}">Apply Status</button>`
               : `<span class="muted small">Terminal status — no further transitions allowed.</span>`
           }
         </div>
@@ -74,132 +74,143 @@ if (session) {
     `;
   }
 
-  function render() {
-    const orders = getOrders();
-    const filtered =
-      statusFilter === "all" ? orders : orders.filter((o) => o.status === statusFilter);
-    const detailOrder = selectedOrderId ? getOrderById(selectedOrderId) : null;
+  async function render() {
+    try {
+      const [orders, detailOrder] = await Promise.all([
+        getOrders(),
+        selectedOrderId ? getOrderById(selectedOrderId) : Promise.resolve(null),
+      ]);
 
-    const ordersBody = !orders.length
-      ? AdminEmptyState({
-          iconName: "cart",
-          title: "No orders yet",
-          description: "Customer orders will appear here once someone places an order.",
-        })
-      : !filtered.length
-      ? AdminEmptyState({
-          iconName: "search",
-          title: "No matching orders",
-          description: `No orders with status "${ORDER_STATUS_LABELS[statusFilter] || statusFilter}".`,
-          actionLabel: "Reset filter",
-          actionId: "reset-orders-filter",
-        })
-      : `<div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Order #</th>
-                <th>Customer</th>
-                <th>Date</th>
-                <th>Total</th>
-                <th>Payment</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${filtered
-                .map((o) => {
-                  const dateStr = new Date(o.createdAt).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  });
-                  return `
-                    <tr>
-                      <td><strong>${o.orderNumber}</strong></td>
-                      <td>${o.customerName || o.address.recipient}</td>
-                      <td>${dateStr}</td>
-                      <td><strong>${formatPrice(o.pricing.total)}</strong></td>
-                      <td>${o.payment.label} <span class="muted small">(${o.payment.status} · simulated)</span></td>
-                      <td><span class="status-badge status-${o.status}">${ORDER_STATUS_LABELS[o.status] || o.status}</span></td>
-                      <td>
-                        <button type="button" class="btn btn-soft btn-sm" data-view-order="${o._id}">Details</button>
-                      </td>
-                    </tr>`;
-                })
-                .join("")}
-            </tbody>
-          </table>
-        </div>`;
+      const filtered =
+        statusFilter === "all" ? orders : orders.filter((o) => o.status === statusFilter);
 
-    root.innerHTML = `
-      ${feedback ? `<div class="admin-msg ${feedback.ok ? "is-success" : "is-error"}">${feedback.text}</div>` : ""}
+      const ordersBody = !orders.length
+        ? AdminEmptyState({
+            iconName: "cart",
+            title: "No orders yet",
+            description: "Customer orders will appear here once someone places an order.",
+          })
+        : !filtered.length
+        ? AdminEmptyState({
+            iconName: "search",
+            title: "No matching orders",
+            description: `No orders with status "${ORDER_STATUS_LABELS[statusFilter] || statusFilter}".`,
+            actionLabel: "Reset filter",
+            actionId: "reset-orders-filter",
+          })
+        : `<div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Total</th>
+                  <th>Payment</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered
+                  .map((o) => {
+                    const dateStr = new Date(o.createdAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    });
+                    return `
+                      <tr>
+                        <td><strong>${o.orderNumber}</strong></td>
+                        <td>${o.customerName || o.address.recipient}</td>
+                        <td>${dateStr}</td>
+                        <td><strong>${formatPrice(o.pricing.total)}</strong></td>
+                        <td>${o.payment.label} <span class="muted small">(${o.payment.status} · simulated)</span></td>
+                        <td><span class="status-badge status-${o.status}">${ORDER_STATUS_LABELS[o.status] || o.status}</span></td>
+                        <td>
+                          <button type="button" class="btn btn-soft btn-sm" data-view-order="${o.id}">Details</button>
+                        </td>
+                      </tr>`;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>`;
 
-      ${renderOrderDetailPanel(detailOrder)}
+      root.innerHTML = `
+        ${feedback ? `<div class="admin-msg ${feedback.ok ? "is-success" : "is-error"}">${feedback.text}</div>` : ""}
 
-      <section class="admin-panel admin-panel-main" aria-label="Customer orders">
-        <div class="admin-panel-head">
-          <h2>Orders (${filtered.length})</h2>
-          <div class="admin-toolbar">
-            <select id="orders-status-filter" class="select" aria-label="Filter orders by status">
-              <option value="all" ${statusFilter === "all" ? "selected" : ""}>All statuses</option>
-              ${Object.entries(ORDER_STATUS_LABELS)
-                .map(
-                  ([k, label]) =>
-                    `<option value="${k}" ${statusFilter === k ? "selected" : ""}>${label}</option>`
-                )
-                .join("")}
-            </select>
+        ${renderOrderDetailPanel(detailOrder)}
+
+        <section class="admin-panel admin-panel-main" aria-label="Customer orders">
+          <div class="admin-panel-head">
+            <h2>Orders (${filtered.length})</h2>
+            <div class="admin-toolbar">
+              <select id="orders-status-filter" class="select" aria-label="Filter orders by status">
+                <option value="all" ${statusFilter === "all" ? "selected" : ""}>All statuses</option>
+                ${Object.entries(ORDER_STATUS_LABELS)
+                  .map(
+                    ([k, label]) =>
+                      `<option value="${k}" ${statusFilter === k ? "selected" : ""}>${label}</option>`
+                  )
+                  .join("")}
+              </select>
+            </div>
           </div>
-        </div>
-        ${ordersBody}
-      </section>
-    `;
+          ${ordersBody}
+        </section>
+      `;
+    } catch (err) {
+      root.innerHTML = `<div class="admin-msg is-error">${err.message}</div>`;
+    }
   }
 
-  root.addEventListener("change", (e) => {
+  root.addEventListener("change", async (e) => {
     if (e.target.id === "orders-status-filter") {
       statusFilter = e.target.value;
-      render();
+      await render();
     }
   });
 
-  root.addEventListener("click", (e) => {
+  root.addEventListener("click", async (e) => {
     const viewBtn = e.target.closest("[data-view-order]");
     if (viewBtn) {
       selectedOrderId = viewBtn.dataset.viewOrder;
       feedback = null;
-      render();
+      await render();
       return;
     }
 
     if (e.target.closest("#reset-orders-filter")) {
       statusFilter = "all";
-      render();
+      await render();
       return;
     }
 
     if (e.target.closest("#close-order-detail")) {
       selectedOrderId = null;
-      render();
+      await render();
       return;
     }
 
     const updateBtn = e.target.closest("[data-update-status]");
     if (updateBtn) {
-      const nextStatus = document.getElementById("admin-status-select")?.value;
-      const res = updateOrderStatus(updateBtn.dataset.updateStatus, nextStatus);
-      feedback = res.ok
-        ? {
-            ok: true,
-            text:
-              nextStatus === "cancelled"
-                ? "Order cancelled and inventory restored."
-                : `Order status updated to ${ORDER_STATUS_LABELS[nextStatus]}.`,
-          }
-        : { ok: false, text: res.error };
-      render();
+      try {
+        const nextStatus = document.getElementById("admin-status-select")?.value;
+        const res = await updateOrderStatus(updateBtn.dataset.updateStatus, nextStatus);
+        feedback = res.ok
+          ? {
+              ok: true,
+              text:
+                nextStatus === "cancelled"
+                  ? "Order cancelled and inventory restored."
+                  : `Order status updated to ${ORDER_STATUS_LABELS[nextStatus]}.`,
+            }
+          : { ok: false, text: res.error };
+      } catch (err) {
+        feedback = { ok: false, text: err.message };
+      }
+      await render();
     }
   });
 

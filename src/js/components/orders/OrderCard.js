@@ -1,4 +1,4 @@
-import { formatPrice } from "../../utils/utils.js";
+import { formatPrice, resolveAssetUrl } from "../../utils/utils.js";
 import { ORDER_STATUS_LABELS } from "../../services/orderService.js";
 import { routes } from "../../utils/routes.js";
 
@@ -28,7 +28,7 @@ export default function OrderCard(order) {
           ${previewItems
             .map(
               (item) =>
-                `<img src="${item.image}" alt="${item.name}" width="56" height="56" loading="lazy">`
+                `<img src="${resolveAssetUrl(item.image)}" alt="${item.name}" width="56" height="56" loading="lazy">`
             )
             .join("")}
           ${extraCount > 0 ? `<span class="order-extra-count">+${extraCount}</span>` : ""}

@@ -1,84 +1,44 @@
-import { readStorage, removeStorage, writeStorage } from "../utils/storage.js";
+import { api } from "../utils/apiClient.js";
 import { routes } from "../utils/routes.js";
 
-const USERS_KEY = "trendora_users";
 const SESSION_KEY = "trendora_session";
 
-const DEMO_USERS = [
-  {
-    id: "usr_admin_1",
-    fullName: "Trendora Admin",
-    username: "admin",
-    email: "admin@trendora.com",
-    password: "Admin123!",
-    contactNumber: "09170000001",
-    role: "admin",
-    status: "active",
-    createdAt: "2026-12-01T08:00:00+08:00",
-  },
-  {
-    id: "usr_cust_1",
-    fullName: "Juan Dela Cruz",
-    username: "juandc",
-    email: "customer@trendora.com",
-    password: "Customer123!",
-    contactNumber: "09171234567",
-    role: "customer",
-    status: "active",
-    createdAt: "2026-12-01T09:00:00+08:00",
-  },
-];
+function readSessionStorage() {
+  try {
+    if (typeof sessionStorage === "undefined") return null;
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionStorage(value) {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    if (value === null) sessionStorage.removeItem(SESSION_KEY);
+    else sessionStorage.setItem(SESSION_KEY, JSON.stringify(value));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function hashPassword(password) {
+  const bytes = new TextEncoder().encode(String(password || ""));
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 function sanitizeUser(user) {
   if (!user) return null;
-  const { password, ...safe } = user;
+  const { password, passwordHash, ...safe } = user;
   return safe;
 }
 
-/**
- * Seeds demo admin and customer accounts only when missing,
- * without overwriting existing accounts or passwords.
- */
-export function ensureDemoUsers() {
-  const existing = readStorage(USERS_KEY, null);
-  const users = Array.isArray(existing) ? [...existing] : [];
-  let changed = !Array.isArray(existing);
-
-  for (const demo of DEMO_USERS) {
-    const exists = users.some(
-      (u) => u.email?.toLowerCase() === demo.email.toLowerCase() || u.id === demo.id
-    );
-    if (!exists) {
-      users.push({ ...demo });
-      changed = true;
-    }
-  }
-
-  if (changed) {
-    writeStorage(USERS_KEY, users);
-  }
-  return users;
-}
-
-export function getUsers() {
-  return ensureDemoUsers().map(sanitizeUser);
-}
-
-export function getCustomers() {
-  return getUsers().filter((u) => u.role === "customer");
-}
-
 export function getSession() {
-  const session = readStorage(SESSION_KEY, null);
+  const session = readSessionStorage();
   if (!session || !session.userId || !session.role) return null;
   return session;
-}
-
-export function getCurrentUser() {
-  const session = getSession();
-  if (!session) return null;
-  const user = ensureDemoUsers().find((u) => u.id === session.userId);
-  return sanitizeUser(user) || session;
 }
 
 export function isAuthenticated() {
@@ -99,11 +59,32 @@ function createSession(user) {
     role: user.role,
     loggedInAt: new Date().toISOString(),
   };
-  writeStorage(SESSION_KEY, session);
+  writeSessionStorage(session);
   return session;
 }
 
-export function registerCustomer({
+export async function getUsers() {
+  const users = await api.get("/users");
+  return Array.isArray(users) ? users.map(sanitizeUser) : [];
+}
+
+export async function getCustomers() {
+  const users = await getUsers();
+  return users.filter((u) => u.role === "customer");
+}
+
+export async function getCurrentUser() {
+  const session = getSession();
+  if (!session) return null;
+  try {
+    const user = await api.get(`/users/${encodeURIComponent(session.userId)}`);
+    return sanitizeUser(user) || session;
+  } catch {
+    return session;
+  }
+}
+
+export async function registerCustomer({
   fullName,
   email,
   username = "",
@@ -111,7 +92,6 @@ export function registerCustomer({
   confirmPassword,
   contactNumber = "",
 }) {
-  const users = ensureDemoUsers();
   const cleanName = String(fullName || "").trim();
   const cleanEmail = String(email || "").trim().toLowerCase();
   const cleanUsername = String(username || "").trim();
@@ -129,33 +109,34 @@ export function registerCustomer({
   if (pwd !== confirm) {
     return { ok: false, error: "Passwords do not match." };
   }
-  if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+
+  const users = await api.get("/users");
+  if (users.some((u) => u.email?.toLowerCase() === cleanEmail)) {
     return { ok: false, error: "An account with this email already exists." };
   }
   if (cleanUsername && users.some((u) => u.username?.toLowerCase() === cleanUsername.toLowerCase())) {
     return { ok: false, error: "This username is already taken." };
   }
 
-  // Always assign the customer role for public registration
+  const passwordHash = await hashPassword(pwd);
   const newUser = {
     id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     fullName: cleanName,
     username: cleanUsername || cleanEmail.split("@")[0],
     email: cleanEmail,
-    password: pwd,
+    passwordHash,
     contactNumber: cleanPhone,
     role: "customer",
     status: "active",
     createdAt: new Date().toISOString(),
   };
 
-  writeStorage(USERS_KEY, [...users, newUser]);
-  const session = createSession(newUser);
-  return { ok: true, user: sanitizeUser(newUser), session };
+  const created = await api.post("/users", newUser);
+  const session = createSession(created);
+  return { ok: true, user: sanitizeUser(created), session };
 }
 
-export function login(identifier, password, { requiredRole = null } = {}) {
-  const users = ensureDemoUsers();
+export async function login(identifier, password, { requiredRole = null } = {}) {
   const idClean = String(identifier || "").trim().toLowerCase();
   const pwd = String(password || "");
 
@@ -163,11 +144,17 @@ export function login(identifier, password, { requiredRole = null } = {}) {
     return { ok: false, error: "Email and password are required." };
   }
 
+  const users = await api.get("/users");
   const user = users.find(
-    (u) => u.email.toLowerCase() === idClean || (u.username && u.username.toLowerCase() === idClean)
+    (u) => u.email?.toLowerCase() === idClean || (u.username && u.username.toLowerCase() === idClean)
   );
 
-  if (!user || user.password !== pwd) {
+  if (!user) {
+    return { ok: false, error: "Invalid email or password." };
+  }
+
+  const candidateHash = await hashPassword(pwd);
+  if (user.passwordHash !== candidateHash) {
     return { ok: false, error: "Invalid email or password." };
   }
 
@@ -190,13 +177,9 @@ export function login(identifier, password, { requiredRole = null } = {}) {
 }
 
 export function logout() {
-  removeStorage(SESSION_KEY);
+  writeSessionStorage(null);
 }
 
-/**
- * Guards protected admin pages.
- * Redirects unauthenticated visitors to admin login, and customers to storefront home.
- */
 export function requireAdmin() {
   const session = getSession();
   if (!session) {
