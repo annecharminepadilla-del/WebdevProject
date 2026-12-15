@@ -1,2 +1,7 @@
 .env
+.dev.vars
+cloudflare-worker/.dev.vars
+.wrangler
+cloudflare-worker/.wrangler
 /node_modules
+cloudflare-worker/node_modules

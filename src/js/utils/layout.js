@@ -2,6 +2,7 @@ import { getSession, logout } from "../services/authService.js";
 import { addToCart, updateCartCount } from "../services/cartService.js";
 import { flash } from "./utils.js";
 import { routes } from "./routes.js";
+import { initChatbot } from "../components/chatbot.js";
 
 const footer = document.getElementById("site-footer");
 
@@ -67,3 +68,5 @@ document.addEventListener("click", async (e) => {
     console.error(err);
   }
 });
+
+initChatbot();

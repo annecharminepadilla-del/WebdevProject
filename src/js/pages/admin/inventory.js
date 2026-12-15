@@ -218,5 +218,6 @@ if (session) {
     }
   });
 
+  window.addEventListener("trendora:inventory-updated", () => render());
   render();
 }

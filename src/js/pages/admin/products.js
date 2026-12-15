@@ -224,6 +224,7 @@ if (session) {
     }
   });
 
+  window.addEventListener("trendora:inventory-updated", () => render());
   consumeQueuedAdminToast();
   render();
 }

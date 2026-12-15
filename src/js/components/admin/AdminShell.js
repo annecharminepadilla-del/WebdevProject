@@ -1,6 +1,7 @@
 import { logout } from "../../services/authService.js";
 import { icon } from "../../utils/utils.js";
 import { routes } from "../../utils/routes.js";
+import { initAdminAI } from "./AdminAI.js";
 
 export function initAdminShell(activeKey, pageTitle, session) {
   const sidebar = document.getElementById("admin-sidebar");
@@ -98,4 +99,6 @@ export function initAdminShell(activeKey, pageTitle, session) {
     logout();
     location.href = routes.adminLogin();
   });
+
+  initAdminAI(session);
 }

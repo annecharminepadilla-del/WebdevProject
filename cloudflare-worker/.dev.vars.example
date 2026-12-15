@@ -1,0 +1,2 @@
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+ADMIN_TOKEN_SECRET=change-this-to-a-long-random-secret

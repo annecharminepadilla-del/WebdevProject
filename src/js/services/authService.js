@@ -1,4 +1,5 @@
 import { api } from "../utils/apiClient.js";
+import { CHATBOT_API_URL } from "../config/api.js";
 import { routes } from "../utils/routes.js";
 
 const SESSION_KEY = "trendora_session";
@@ -49,7 +50,7 @@ export function isAdmin() {
   return getSession()?.role === "admin";
 }
 
-function createSession(user) {
+function createSession(user, adminAiToken = null) {
   const session = {
     userId: user.id,
     fullName: user.fullName,
@@ -58,9 +59,29 @@ function createSession(user) {
     contactNumber: user.contactNumber || "",
     role: user.role,
     loggedInAt: new Date().toISOString(),
+    ...(adminAiToken ? { adminAiToken } : {}),
   };
   writeSessionStorage(session);
   return session;
+}
+
+export function getAdminAiToken() {
+  return getSession()?.adminAiToken || "";
+}
+
+async function fetchAdminAiToken(identifier, passwordHash) {
+  try {
+    const res = await fetch(`${CHATBOT_API_URL}/api/admin/auth`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier, passwordHash }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return data?.success && data?.token ? data.token : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getUsers() {
@@ -172,7 +193,12 @@ export async function login(identifier, password, { requiredRole = null } = {}) 
     };
   }
 
-  const session = createSession(user);
+  let adminAiToken = null;
+  if (user.role === "admin") {
+    adminAiToken = await fetchAdminAiToken(user.email, candidateHash);
+  }
+
+  const session = createSession(user, adminAiToken);
   return { ok: true, user: sanitizeUser(user), session };
 }
 
