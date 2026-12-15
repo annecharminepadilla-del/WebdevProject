@@ -468,7 +468,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    if (url.pathname === "/api/health" && request.method === "GET") {
+    if ((url.pathname === "/api/health" || url.pathname === "/health") && request.method === "GET") {
       return jsonResponse(
         {
           success: true,
