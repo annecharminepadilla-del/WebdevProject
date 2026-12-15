@@ -154,6 +154,9 @@ async function handleCustomerChat(request, env, corsHeaders) {
       corsHeaders
     );
   } catch (err) {
+    if (err?.message === "GEMINI_API_KEY_MISSING") {
+      console.error("[Trendora AI] Missing GEMINI_API_KEY secret.");
+    }
     const status = err?.status === 429 ? 429 : 502;
     const safeMessage =
       status === 429
@@ -403,6 +406,9 @@ async function handleAdminChat(request, env, corsHeaders) {
       corsHeaders
     );
   } catch (err) {
+    if (err?.message === "GEMINI_API_KEY_MISSING") {
+      console.error("[Trendora Admin AI] Missing GEMINI_API_KEY secret.");
+    }
     const status = err?.status === 429 ? 429 : 502;
     const safeMessage =
       status === 429

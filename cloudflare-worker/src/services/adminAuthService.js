@@ -13,7 +13,10 @@ function fromBase64Url(str) {
 }
 
 async function getHmacKey(env) {
-  const secret = env?.ADMIN_TOKEN_SECRET || "trendora-dev-admin-secret-key";
+  const secret = env?.ADMIN_TOKEN_SECRET;
+  if (!secret) {
+    throw new Error("ADMIN_TOKEN_SECRET_MISSING");
+  }
   return crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -70,6 +73,13 @@ async function fetchJson(url) {
 }
 
 export async function issueAdminToken(env, { identifier, passwordHash }) {
+  if (!env?.ADMIN_TOKEN_SECRET) {
+    return {
+      ok: false,
+      status: 500,
+      error: "Server configuration error: ADMIN_TOKEN_SECRET is not configured.",
+    };
+  }
   const idClean = String(identifier || "").trim().toLowerCase();
   const hashClean = String(passwordHash || "").trim().toLowerCase();
   if (!idClean || !hashClean) {
@@ -115,6 +125,13 @@ export async function issueAdminToken(env, { identifier, passwordHash }) {
 }
 
 export async function verifyAdminRequest(request, env) {
+  if (!env?.ADMIN_TOKEN_SECRET) {
+    return {
+      ok: false,
+      status: 500,
+      error: "Server configuration error: ADMIN_TOKEN_SECRET is not configured.",
+    };
+  }
   const authHeader = request.headers.get("Authorization") || "";
   if (!authHeader.startsWith("Bearer ")) {
     return { ok: false, status: 401, error: "Administrator authentication required." };
