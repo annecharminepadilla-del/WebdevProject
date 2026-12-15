@@ -4,20 +4,53 @@ import { ORDER_STATUS_LABELS } from "../../services/orderService.js";
 import { formatPrice } from "../../utils/utils.js";
 import { initAdminShell } from "../../components/admin/AdminShell.js";
 import AdminEmptyState from "../../components/admin/AdminEmptyState.js";
+import { openAdminModal } from "../../components/admin/AdminModal.js";
+import { showAdminToast } from "../../components/admin/AdminToast.js";
 
 const session = requireAdmin();
 if (session) {
   initAdminShell("customers", "Customers", session);
   const root = document.getElementById("admin-customers-root");
 
-  let selectedCustomerId = null;
+  let customersCache = [];
+
+  function openCustomerOrdersModal(customer) {
+    if (!customer) return;
+    const bodyHtml = customer.orders.length
+      ? `<div class="admin-table-wrap">
+           <table class="admin-table">
+             <thead><tr><th>Order #</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
+             <tbody>
+               ${customer.orders
+                 .map(
+                   (o) => `
+                 <tr>
+                   <td><strong>${o.orderNumber}</strong></td>
+                   <td>${new Date(o.createdAt).toLocaleDateString()}</td>
+                   <td>${formatPrice(o.pricing.total)}</td>
+                   <td><span class="status-badge status-${o.status}">${ORDER_STATUS_LABELS[o.status] || o.status}</span></td>
+                 </tr>`
+                 )
+                 .join("")}
+             </tbody>
+           </table>
+         </div>`
+      : `<p class="muted" style="margin:0">This customer has not placed any orders yet.</p>`;
+
+    openAdminModal({
+      title: `${customer.fullName} — Orders (${customer.orders.length})`,
+      description: `${customer.email}${customer.contactNumber ? ` · ${customer.contactNumber}` : ""}`,
+      bodyHtml,
+      wide: true,
+      showSubmit: false,
+      cancelLabel: "Close",
+    });
+  }
 
   async function render() {
     try {
       const customers = await getCustomersWithStats();
-      const selected = selectedCustomerId
-        ? customers.find((c) => c.id === selectedCustomerId)
-        : null;
+      customersCache = customers;
 
       const customersBody = customers.length
         ? `<div class="admin-table-wrap">
@@ -65,41 +98,7 @@ if (session) {
           });
 
       root.innerHTML = `
-        ${
-          selected
-            ? `<section class="admin-panel" aria-label="Customer orders">
-                 <div class="admin-panel-head">
-                   <h2>${selected.fullName} — Orders (${selected.orders.length})</h2>
-                   <button type="button" class="btn btn-soft btn-sm" id="close-customer-orders">Close</button>
-                 </div>
-                 <p class="muted small">Email: ${selected.email} ${selected.contactNumber ? `· Contact: ${selected.contactNumber}` : ""}</p>
-                 ${
-                   selected.orders.length
-                     ? `<div class="admin-table-wrap">
-                          <table class="admin-table">
-                            <thead><tr><th>Order #</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
-                            <tbody>
-                              ${selected.orders
-                                .map(
-                                  (o) => `
-                                <tr>
-                                  <td><strong>${o.orderNumber}</strong></td>
-                                  <td>${new Date(o.createdAt).toLocaleDateString()}</td>
-                                  <td>${formatPrice(o.pricing.total)}</td>
-                                  <td><span class="status-badge status-${o.status}">${ORDER_STATUS_LABELS[o.status] || o.status}</span></td>
-                                </tr>`
-                                )
-                                .join("")}
-                            </tbody>
-                          </table>
-                        </div>`
-                     : `<p class="muted">This customer has not placed any orders yet.</p>`
-                 }
-               </section>`
-            : ""
-        }
-
-        <section class="admin-panel admin-panel-main" aria-label="Customer list">
+        <section class="admin-panel admin-panel-main" aria-label="Registered customers">
           <div class="admin-panel-head">
             <h2>Registered Customers (${customers.length})</h2>
           </div>
@@ -108,19 +107,15 @@ if (session) {
       `;
     } catch (err) {
       root.innerHTML = `<div class="admin-msg is-error">${err.message}</div>`;
+      showAdminToast(err.message || "Failed to load customers.", { type: "error" });
     }
   }
 
-  root.addEventListener("click", async (e) => {
-    const btn = e.target.closest("[data-view-customer]");
-    if (btn) {
-      selectedCustomerId = btn.dataset.viewCustomer;
-      await render();
-      return;
-    }
-    if (e.target.closest("#close-customer-orders")) {
-      selectedCustomerId = null;
-      await render();
+  root.addEventListener("click", (e) => {
+    const viewBtn = e.target.closest("[data-view-customer]");
+    if (viewBtn) {
+      const customer = customersCache.find((c) => String(c.id) === String(viewBtn.dataset.viewCustomer));
+      if (customer) openCustomerOrdersModal(customer);
     }
   });
 

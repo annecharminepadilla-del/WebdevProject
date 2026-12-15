@@ -104,7 +104,24 @@ export async function saveProduct(data) {
     return { ok: false, error: `SKU "${sku}" is already used by another product.` };
   }
 
-  const image = String(data?.image || existing?.image || "src/assets/images/headphones.png").trim();
+  const providedImages = Array.isArray(data?.images)
+    ? data.images.map((s) => String(s || "").trim()).filter(Boolean)
+    : null;
+
+  let image = String(data?.image || "").trim();
+  let images;
+  if (providedImages && providedImages.length > 0) {
+    if (!image || !providedImages.includes(image)) {
+      image = providedImages[0];
+    }
+    images = [image, ...providedImages.filter((src) => src !== image)];
+  } else {
+    image = image || existing?.image || "src/assets/images/headphones.png";
+    images =
+      Array.isArray(existing?.images) && existing.images.length
+        ? [image, ...existing.images.filter((src) => src !== image)]
+        : [image];
+  }
   const nowIso = new Date().toISOString();
 
   let promotion = null;
@@ -151,10 +168,7 @@ export async function saveProduct(data) {
     description: String(data?.description || "").trim(),
     price: originalPrice !== null && originalPrice > price ? originalPrice : price,
     image,
-    images:
-      Array.isArray(existing?.images) && existing.images.length
-        ? [image, ...existing.images.slice(1)]
-        : [image],
+    images,
     rating: existing?.rating ?? 4.5,
     stock: finalStock,
     status: data?.status === "inactive" ? "inactive" : "active",

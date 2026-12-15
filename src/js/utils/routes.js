@@ -19,6 +19,7 @@ const PAGES = {
     adminLogin: resolve("../../pages/auth/login.html"),
     adminDashboard: resolve("../../pages/admin/admin-dashboard.html"),
     adminProducts: resolve("../../pages/admin/admin-products.html"),
+    adminProductAdd: resolve("../../pages/admin/admin-product-add.html"),
     adminCategories: resolve("../../pages/admin/admin-categories.html"),
     adminInventory: resolve("../../pages/admin/admin-inventory.html"),
     adminOrders: resolve("../../pages/admin/admin-orders.html"),
@@ -47,6 +48,8 @@ export const routes = {
     adminLogin: () => PAGES.login.href,
     adminDashboard: () => PAGES.adminDashboard.href,
     adminProducts: () => PAGES.adminProducts.href,
+    adminProductAdd: (id = null) =>
+      id ? withParams(PAGES.adminProductAdd, { id }) : PAGES.adminProductAdd.href,
     adminCategories: () => PAGES.adminCategories.href,
     adminInventory: () => PAGES.adminInventory.href,
     adminOrders: () => PAGES.adminOrders.href,

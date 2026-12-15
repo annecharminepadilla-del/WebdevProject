@@ -5,58 +5,29 @@ import {
   getCategories,
   getProductById,
   getProducts,
-  saveProduct,
 } from "../../services/productService.js";
 import { getProductPricing } from "../../utils/promotions.js";
 import { formatPrice, resolveAssetUrl } from "../../utils/utils.js";
 import { initAdminShell } from "../../components/admin/AdminShell.js";
 import AdminEmptyState from "../../components/admin/AdminEmptyState.js";
-import AdminProductForm from "../../components/admin/AdminProductForm.js";
+import { consumeQueuedAdminToast, showAdminToast } from "../../components/admin/AdminToast.js";
+import { routes } from "../../utils/routes.js";
 
 const session = requireAdmin();
 if (session) {
   initAdminShell("products", "Products", session);
   const root = document.getElementById("admin-products-root");
 
-  let showForm = false;
-  let editingId = null;
   let search = "";
   let categoryFilter = "All";
   let statusFilter = "all";
   let feedback = null;
-  let isSaving = false;
-
-  function compressImageFile(file, maxSize = 480, quality = 0.72) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("Could not read the selected image."));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error("Invalid image file."));
-        img.onload = () => {
-          const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-          const width = Math.max(1, Math.round(img.width * scale));
-          const height = Math.max(1, Math.round(img.height * scale));
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL("image/jpeg", quality);
-          resolve(dataUrl.length > 85 * 1024 ? canvas.toDataURL("image/jpeg", 0.5) : dataUrl);
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
 
   async function render() {
     try {
-      const [allProducts, categories, editingProduct] = await Promise.all([
+      const [allProducts, categories] = await Promise.all([
         getProducts({ includeInactive: true }),
         getCategories(),
-        editingId ? getProductById(editingId) : Promise.resolve(null),
       ]);
 
       const filtered = allProducts.filter((p) => {
@@ -146,8 +117,6 @@ if (session) {
       root.innerHTML = `
         ${feedback ? `<div class="admin-msg ${feedback.ok ? "is-success" : "is-error"}">${feedback.text}</div>` : ""}
 
-        ${showForm ? AdminProductForm(editingProduct, categories) : ""}
-
         <section class="admin-panel admin-panel-main" aria-label="Product catalog">
           <div class="admin-panel-head">
             <h2>All Products (${filtered.length})</h2>
@@ -176,12 +145,6 @@ if (session) {
           ${productsBody}
         </section>
       `;
-
-      const productForm = document.getElementById("admin-product-form");
-      if (productForm && !productForm.dataset.submitBound) {
-        productForm.dataset.submitBound = "true";
-        productForm.addEventListener("submit", handleProductFormSubmit);
-      }
     } catch (err) {
       root.innerHTML = `<div class="admin-msg is-error">${err.message}</div>`;
     }
@@ -196,12 +159,6 @@ if (session) {
         input.focus();
         input.setSelectionRange(search.length, search.length);
       }
-      return;
-    }
-
-    if (e.target.id === "product-image-input") {
-      const preview = document.getElementById("product-image-preview");
-      if (preview && e.target.value) preview.src = resolveAssetUrl(e.target.value);
     }
   });
 
@@ -214,42 +171,12 @@ if (session) {
     if (e.target.id === "prod-status-filter") {
       statusFilter = e.target.value;
       await render();
-      return;
-    }
-    if (e.target.id === "preset-image-select" && e.target.value) {
-      const imgInput = document.getElementById("product-image-input");
-      const preview = document.getElementById("product-image-preview");
-      if (imgInput) imgInput.value = e.target.value;
-      if (preview) preview.src = resolveAssetUrl(e.target.value);
-      return;
-    }
-    if (e.target.id === "product-image-upload") {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const errEl = document.getElementById("product-form-error");
-      if (errEl) errEl.hidden = true;
-      try {
-        const compressed = await compressImageFile(file);
-        const imgInput = document.getElementById("product-image-input");
-        const preview = document.getElementById("product-image-preview");
-        if (imgInput) imgInput.value = compressed;
-        if (preview) preview.src = compressed;
-      } catch (err) {
-        if (errEl) {
-          errEl.textContent = err.message || "Failed to process image. Please choose a preset asset.";
-          errEl.hidden = false;
-        }
-        e.target.value = "";
-      }
     }
   });
 
   root.addEventListener("click", async (e) => {
     if (e.target.closest("#add-product-btn") || e.target.closest("#empty-add-product-btn")) {
-      showForm = true;
-      editingId = null;
-      feedback = null;
-      await render();
+      location.href = routes.adminProductAdd();
       return;
     }
 
@@ -261,19 +188,9 @@ if (session) {
       return;
     }
 
-    if (e.target.closest("#cancel-product-form")) {
-      showForm = false;
-      editingId = null;
-      await render();
-      return;
-    }
-
     const editBtn = e.target.closest("[data-edit-product]");
     if (editBtn) {
-      editingId = editBtn.dataset.editProduct;
-      showForm = true;
-      feedback = null;
-      await render();
+      location.href = routes.adminProductAdd(editBtn.dataset.editProduct);
       return;
     }
 
@@ -288,80 +205,25 @@ if (session) {
       try {
         const orders = await getOrders();
         const res = await deleteOrDeactivateProduct(id, orders);
-        feedback = res.ok
-          ? {
-              ok: true,
-              text:
-                res.mode === "deactivated"
-                  ? `"${prod.name}" has existing order records and was marked Inactive.`
-                  : `"${prod.name}" was deleted.`,
-            }
-          : { ok: false, text: res.error };
+        if (res.ok) {
+          const msg =
+            res.mode === "deactivated"
+              ? `"${prod.name}" has existing order records and was marked Inactive.`
+              : `"${prod.name}" was deleted.`;
+          feedback = { ok: true, text: msg };
+          showAdminToast(msg, { type: res.mode === "deactivated" ? "warning" : "success" });
+        } else {
+          feedback = { ok: false, text: res.error };
+          showAdminToast(res.error || "Failed to delete product.", { type: "error" });
+        }
       } catch (err) {
         feedback = { ok: false, text: err.message };
+        showAdminToast(err.message || "Failed to delete product.", { type: "error" });
       }
       await render();
     }
   });
 
-  async function handleProductFormSubmit(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (isSaving) return;
-
-    const form = e.currentTarget;
-    const submitBtn = form.querySelector('button[type="submit"]');
-    const errEl = document.getElementById("product-form-error");
-    if (errEl) errEl.hidden = true;
-
-    const fd = new FormData(form);
-    const raw = Object.fromEntries(fd.entries());
-    const variantStocks = {};
-    for (const [k, v] of Object.entries(raw)) {
-      if (k.startsWith("variant_stock_")) {
-        variantStocks[k.replace("variant_stock_", "")] = Number(v);
-      }
-    }
-    if (Object.keys(variantStocks).length > 0) {
-      raw.variantStocks = variantStocks;
-    }
-
-    isSaving = true;
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Saving...";
-    }
-
-    try {
-      const res = await saveProduct(raw);
-      if (!res.ok) {
-        if (errEl) {
-          errEl.textContent = res.error;
-          errEl.hidden = false;
-          errEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
-        return;
-      }
-
-      showForm = false;
-      editingId = null;
-      feedback = { ok: true, text: `Saved "${res.product.name}". Storefront updated.` };
-      await render();
-    } catch (err) {
-      console.error("Failed to save product:", err);
-      if (errEl) {
-        errEl.textContent = err.message || "Failed to save product.";
-        errEl.hidden = false;
-        errEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
-    } finally {
-      isSaving = false;
-      if (submitBtn && document.body.contains(submitBtn)) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Save Product";
-      }
-    }
-  }
-
+  consumeQueuedAdminToast();
   render();
 }

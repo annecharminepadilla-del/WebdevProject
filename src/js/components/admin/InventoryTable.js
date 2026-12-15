@@ -35,12 +35,12 @@ export default function InventoryTable(rows) {
               <td><strong>${r.stock}</strong></td>
               <td><span class="stock-pill stock-${r.stockStatus.key}">${r.stockStatus.label}</span></td>
               <td>
-                <div class="inv-adjust-group">
-                  <button type="button" class="btn btn-soft btn-sm" data-inv-dec>-</button>
-                  <input type="number" class="inv-adjust-input" min="0" value="${r.stock}" aria-label="Set stock for ${r.name}">
-                  <button type="button" class="btn btn-soft btn-sm" data-inv-inc>+</button>
-                  <button type="button" class="btn btn-primary btn-sm" data-inv-set>Set</button>
-                </div>
+                <form class="inv-adjust-group" data-inv-form method="post" action="javascript:void(0)" novalidate>
+                  <button type="button" class="btn btn-soft btn-sm" data-inv-dec aria-label="Decrease stock for ${r.name}">-</button>
+                  <input type="number" name="stock" class="inv-adjust-input" min="0" step="1" value="${r.stock}" aria-label="Set stock for ${r.name}">
+                  <button type="button" class="btn btn-soft btn-sm" data-inv-inc aria-label="Increase stock for ${r.name}">+</button>
+                  <button type="submit" class="btn btn-primary btn-sm" data-inv-set>Set</button>
+                </form>
               </td>
             </tr>`
             )

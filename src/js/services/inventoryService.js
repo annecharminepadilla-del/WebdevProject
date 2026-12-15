@@ -80,11 +80,21 @@ async function setProductAndVariantStock(productId, variantId, nextQty) {
 }
 
 export async function adjustStock(productId, variantId, { mode = "set", value = 0 } = {}) {
-  const product = await getProductById(productId);
-  if (!product) return { ok: false, error: "Product not found." };
+  if (value === "" || value === null || value === undefined) {
+    return { ok: false, error: "Please enter a valid stock quantity." };
+  }
 
   const num = Number(value);
-  if (!Number.isFinite(num)) return { ok: false, error: "Invalid stock quantity." };
+  if (!Number.isFinite(num) || !Number.isInteger(num)) {
+    return { ok: false, error: "Please enter a valid stock quantity." };
+  }
+
+  if (mode === "set" && num < 0) {
+    return { ok: false, error: "Stock cannot be negative." };
+  }
+
+  const product = await getProductById(productId);
+  if (!product) return { ok: false, error: "Product not found." };
 
   const current = getAvailableStock({ ...product, status: "active" }, variantId);
   const nextQty = mode === "delta" ? current + num : num;

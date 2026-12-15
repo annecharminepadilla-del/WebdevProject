@@ -10,6 +10,8 @@ import {
 import { formatPrice } from "../../utils/utils.js";
 import { initAdminShell } from "../../components/admin/AdminShell.js";
 import AdminEmptyState from "../../components/admin/AdminEmptyState.js";
+import { openAdminModal } from "../../components/admin/AdminModal.js";
+import { showAdminToast } from "../../components/admin/AdminToast.js";
 import OrderItem from "../../components/orders/OrderItem.js";
 
 const session = requireAdmin();
@@ -18,69 +20,89 @@ if (session) {
   const root = document.getElementById("admin-orders-root");
 
   let statusFilter = "all";
-  let selectedOrderId = null;
-  let feedback = null;
 
-  function renderOrderDetailPanel(order) {
-    if (!order) return "";
+  function openOrderModal(order) {
+    if (!order) return;
     const allowed = ALLOWED_STATUS_TRANSITIONS[order.status] || [];
 
-    return `
-      <section class="admin-panel" aria-label="Order details">
-        <div class="admin-panel-head">
-          <h2>Order ${order.orderNumber}</h2>
-          <button type="button" class="btn btn-soft btn-sm" id="close-order-detail">Close</button>
+    const bodyHtml = `
+      <div class="admin-two-col">
+        <div style="display:grid;gap:6px;font-size:13px">
+          <strong>Customer &amp; Delivery</strong>
+          <span>Customer: ${order.customerName || order.address.recipient} ${order.customerEmail ? `(${order.customerEmail})` : ""}</span>
+          <span>Contact: ${order.address.contactNumber}</span>
+          <span>Address: ${formatAddressLine(order.address)}</span>
+          <span>Shipping: ${order.shipping.label} (${formatPrice(order.shipping.fee)})</span>
         </div>
+        <div style="display:grid;gap:6px;font-size:13px">
+          <strong>Payment &amp; Summary</strong>
+          <span>Method: ${order.payment.label} (Simulated · ${order.payment.status})</span>
+          <span>Subtotal: ${formatPrice(order.pricing.subtotal)}</span>
+          <span>Shipping: ${formatPrice(order.pricing.shippingFee)}</span>
+          ${order.voucher ? `<span>Voucher (${order.voucher.code}): −${formatPrice(order.voucher.discount)}</span>` : ""}
+          <strong>Total: ${formatPrice(order.pricing.total)}</strong>
+        </div>
+      </div>
 
-        <div class="admin-two-col">
-          <div style="display:grid;gap:8px;font-size:14px">
-            <strong>Customer &amp; Delivery</strong>
-            <span>Customer: ${order.customerName || order.address.recipient} ${order.customerEmail ? `(${order.customerEmail})` : ""}</span>
-            <span>Contact: ${order.address.contactNumber}</span>
-            <span>Address: ${formatAddressLine(order.address)}</span>
-            <span>Shipping: ${order.shipping.label} (${formatPrice(order.shipping.fee)})</span>
-          </div>
-          <div style="display:grid;gap:8px;font-size:14px">
-            <strong>Payment &amp; Summary</strong>
-            <span>Method: ${order.payment.label} (Simulated · ${order.payment.status})</span>
-            <span>Subtotal: ${formatPrice(order.pricing.subtotal)}</span>
-            <span>Shipping: ${formatPrice(order.pricing.shippingFee)}</span>
-            ${order.voucher ? `<span>Voucher (${order.voucher.code}): −${formatPrice(order.voucher.discount)}</span>` : ""}
-            <strong>Total: ${formatPrice(order.pricing.total)}</strong>
-          </div>
-        </div>
+      <div class="order-line-items">
+        ${order.items.map(OrderItem).join("")}
+      </div>
 
-        <div class="order-line-items">
-          ${order.items.map(OrderItem).join("")}
-        </div>
-
-        <div class="admin-toolbar">
-          <label class="admin-field" style="min-width:220px">
-            <span>Update Order Status (Current: ${ORDER_STATUS_LABELS[order.status]})</span>
-            <select id="admin-status-select" ${allowed.length === 0 ? "disabled" : ""}>
-              <option value="${order.status}">${ORDER_STATUS_LABELS[order.status]} (Current)</option>
-              ${allowed
-                .map((s) => `<option value="${s}">${ORDER_STATUS_LABELS[s]}</option>`)
-                .join("")}
-            </select>
-          </label>
-          ${
-            allowed.length > 0
-              ? `<button type="button" class="btn btn-primary btn-sm" data-update-status="${order.id}">Apply Status</button>`
-              : `<span class="muted small">Terminal status — no further transitions allowed.</span>`
-          }
-        </div>
-      </section>
+      <label class="admin-field">
+        <span>Order Status (Current: ${ORDER_STATUS_LABELS[order.status] || order.status})</span>
+        <select name="status" id="admin-status-select" ${allowed.length === 0 ? "disabled" : ""}>
+          <option value="${order.status}">${ORDER_STATUS_LABELS[order.status]} (Current)</option>
+          ${allowed
+            .map((s) => `<option value="${s}">${ORDER_STATUS_LABELS[s]}</option>`)
+            .join("")}
+        </select>
+      </label>
+      ${
+        allowed.length === 0
+          ? `<p class="muted small" style="margin:0">Terminal status — no further transitions allowed.</p>`
+          : ""
+      }
     `;
+
+    openAdminModal({
+      title: `Order ${order.orderNumber}`,
+      description: `Placed on ${new Date(order.createdAt).toLocaleString()}`,
+      bodyHtml,
+      wide: true,
+      submitLabel: "Apply Status",
+      cancelLabel: "Close",
+      showSubmit: allowed.length > 0,
+      onSubmit: async (data, { showError }) => {
+        const nextStatus = data.status;
+        if (!nextStatus || nextStatus === order.status) {
+          const msg = "Select a new status before applying.";
+          showError(msg);
+          showAdminToast(msg, { type: "warning" });
+          return false;
+        }
+
+        const res = await updateOrderStatus(order.id, nextStatus);
+        if (!res.ok) {
+          showError(res.error);
+          showAdminToast(res.error || "Order update failed.", { type: "error" });
+          return false;
+        }
+
+        await render();
+        showAdminToast(
+          nextStatus === "cancelled"
+            ? "Order cancelled and inventory restored."
+            : `Order status updated to ${ORDER_STATUS_LABELS[nextStatus]}.`,
+          { type: "success" }
+        );
+        return true;
+      },
+    });
   }
 
   async function render() {
     try {
-      const [orders, detailOrder] = await Promise.all([
-        getOrders(),
-        selectedOrderId ? getOrderById(selectedOrderId) : Promise.resolve(null),
-      ]);
-
+      const orders = await getOrders();
       const filtered =
         statusFilter === "all" ? orders : orders.filter((o) => o.status === statusFilter);
 
@@ -138,10 +160,6 @@ if (session) {
           </div>`;
 
       root.innerHTML = `
-        ${feedback ? `<div class="admin-msg ${feedback.ok ? "is-success" : "is-error"}">${feedback.text}</div>` : ""}
-
-        ${renderOrderDetailPanel(detailOrder)}
-
         <section class="admin-panel admin-panel-main" aria-label="Customer orders">
           <div class="admin-panel-head">
             <h2>Orders (${filtered.length})</h2>
@@ -162,6 +180,7 @@ if (session) {
       `;
     } catch (err) {
       root.innerHTML = `<div class="admin-msg is-error">${err.message}</div>`;
+      showAdminToast(err.message || "Failed to load orders.", { type: "error" });
     }
   }
 
@@ -175,41 +194,21 @@ if (session) {
   root.addEventListener("click", async (e) => {
     const viewBtn = e.target.closest("[data-view-order]");
     if (viewBtn) {
-      selectedOrderId = viewBtn.dataset.viewOrder;
-      feedback = null;
-      await render();
+      try {
+        const order = await getOrderById(viewBtn.dataset.viewOrder);
+        if (!order) {
+          showAdminToast("Order not found.", { type: "error" });
+          return;
+        }
+        openOrderModal(order);
+      } catch (err) {
+        showAdminToast(err.message || "Failed to load order details.", { type: "error" });
+      }
       return;
     }
 
     if (e.target.closest("#reset-orders-filter")) {
       statusFilter = "all";
-      await render();
-      return;
-    }
-
-    if (e.target.closest("#close-order-detail")) {
-      selectedOrderId = null;
-      await render();
-      return;
-    }
-
-    const updateBtn = e.target.closest("[data-update-status]");
-    if (updateBtn) {
-      try {
-        const nextStatus = document.getElementById("admin-status-select")?.value;
-        const res = await updateOrderStatus(updateBtn.dataset.updateStatus, nextStatus);
-        feedback = res.ok
-          ? {
-              ok: true,
-              text:
-                nextStatus === "cancelled"
-                  ? "Order cancelled and inventory restored."
-                  : `Order status updated to ${ORDER_STATUS_LABELS[nextStatus]}.`,
-            }
-          : { ok: false, text: res.error };
-      } catch (err) {
-        feedback = { ok: false, text: err.message };
-      }
       await render();
     }
   });

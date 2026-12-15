@@ -3,6 +3,7 @@ import { adjustStock, getInventoryItems, LOW_STOCK_THRESHOLD } from "../../servi
 import { getCategories } from "../../services/productService.js";
 import { initAdminShell } from "../../components/admin/AdminShell.js";
 import AdminEmptyState from "../../components/admin/AdminEmptyState.js";
+import { showAdminToast } from "../../components/admin/AdminToast.js";
 import InventoryTable from "../../components/admin/InventoryTable.js";
 
 const session = requireAdmin();
@@ -14,6 +15,7 @@ if (session) {
   let categoryFilter = "All";
   let statusFilter = "all";
   let feedback = null;
+  const updatingRows = new Set();
 
   async function render() {
     try {
@@ -109,6 +111,83 @@ if (session) {
     }
   });
 
+  async function runStockUpdate(row, { mode, value, successMessage }) {
+    const productId = row.dataset.invProduct;
+    const variantId = row.dataset.invVariant || null;
+    const rowKey = `${productId}:${variantId || "base"}`;
+    if (updatingRows.has(rowKey)) return;
+
+    if (mode === "set") {
+      const trimmed = String(value ?? "").trim();
+      if (trimmed === "") {
+        const msg = "Please enter a valid stock quantity.";
+        feedback = { ok: false, text: msg };
+        showAdminToast(msg, { type: "error" });
+        return;
+      }
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
+        const msg = "Please enter a valid stock quantity.";
+        feedback = { ok: false, text: msg };
+        showAdminToast(msg, { type: "error" });
+        return;
+      }
+      if (parsed < 0) {
+        const msg = "Stock cannot be negative.";
+        feedback = { ok: false, text: msg };
+        showAdminToast(msg, { type: "error" });
+        return;
+      }
+    }
+
+    updatingRows.add(rowKey);
+    const controls = row.querySelectorAll("button, input");
+    controls.forEach((el) => {
+      el.disabled = true;
+    });
+
+    try {
+      const numericVal = mode === "set" ? Number(String(value).trim()) : value;
+      const res = await adjustStock(productId, variantId, { mode, value: numericVal });
+      if (!res.ok) {
+        const errMsg = res.error || "Failed to update stock. Please try again.";
+        feedback = { ok: false, text: errMsg };
+        showAdminToast(errMsg, { type: "error" });
+        return;
+      }
+
+      const msg = successMessage || "Inventory quantity updated successfully.";
+      feedback = { ok: true, text: `${msg} (Current: ${res.stock})` };
+      await render();
+      showAdminToast(msg, { type: "success" });
+    } catch (err) {
+      const errMsg = err?.message || "Failed to update stock. Please try again.";
+      feedback = { ok: false, text: errMsg };
+      showAdminToast(errMsg, { type: "error" });
+    } finally {
+      updatingRows.delete(rowKey);
+      controls.forEach((el) => {
+        if (document.body.contains(el)) el.disabled = false;
+      });
+    }
+  }
+
+  root.addEventListener("submit", async (e) => {
+    const form = e.target.closest("[data-inv-form]");
+    if (!form) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const row = form.closest("tr[data-inv-product]");
+    if (!row) return;
+    const rawVal = row.querySelector(".inv-adjust-input")?.value;
+    await runStockUpdate(row, {
+      mode: "set",
+      value: rawVal,
+      successMessage: "Inventory quantity updated successfully.",
+    });
+  });
+
   root.addEventListener("click", async (e) => {
     if (e.target.closest("#reset-inv-filters")) {
       search = "";
@@ -121,33 +200,21 @@ if (session) {
     const row = e.target.closest("tr[data-inv-product]");
     if (!row) return;
 
-    const productId = row.dataset.invProduct;
-    const variantId = row.dataset.invVariant || null;
+    if (e.target.closest("[data-inv-dec]")) {
+      await runStockUpdate(row, {
+        mode: "delta",
+        value: -1,
+        successMessage: "Stock decreased successfully.",
+      });
+      return;
+    }
 
-    try {
-      if (e.target.closest("[data-inv-dec]")) {
-        const res = await adjustStock(productId, variantId, { mode: "delta", value: -1 });
-        feedback = res.ok ? { ok: true, text: `Stock updated to ${res.stock}.` } : { ok: false, text: res.error };
-        await render();
-        return;
-      }
-
-      if (e.target.closest("[data-inv-inc]")) {
-        const res = await adjustStock(productId, variantId, { mode: "delta", value: 1 });
-        feedback = res.ok ? { ok: true, text: `Stock updated to ${res.stock}.` } : { ok: false, text: res.error };
-        await render();
-        return;
-      }
-
-      if (e.target.closest("[data-inv-set]")) {
-        const val = row.querySelector(".inv-adjust-input")?.value;
-        const res = await adjustStock(productId, variantId, { mode: "set", value: Number(val) });
-        feedback = res.ok ? { ok: true, text: `Stock set to ${res.stock}.` } : { ok: false, text: res.error };
-        await render();
-      }
-    } catch (err) {
-      feedback = { ok: false, text: err.message };
-      await render();
+    if (e.target.closest("[data-inv-inc]")) {
+      await runStockUpdate(row, {
+        mode: "delta",
+        value: 1,
+        successMessage: "Stock increased successfully.",
+      });
     }
   });
 
