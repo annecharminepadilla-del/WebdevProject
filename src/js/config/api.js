@@ -7,4 +7,4 @@ const isLocalHost =
 // Update the production URL after running `npx wrangler deploy` in cloudflare-worker/
 export const CHATBOT_API_URL = isLocalHost
   ? "http://localhost:8787"
-  : "https://trendora-ai-worker.YOUR-SUBDOMAIN.workers.dev";
+  : "https://trendora-ai.jhonardaguilar010.workers.dev";
